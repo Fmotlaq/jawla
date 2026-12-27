@@ -31,7 +31,7 @@ const volatile = () => inClaude && webkit && !synced(); // Safari forgets a fram
 const share = inClaude ? `<claude-share hidden><button class="icon" aria-label="شارك الموقع">${ic('share')}</button></claude-share>` : `<button class="icon" data-a="share" aria-label="شارك الموقع">${ic('share')}</button>`;
 let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (player.hidden && where === 'today' && $('#sheet').hidden) route(); });
 const inApp = /Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok|Twitter|Telegram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent) || (/iPhone|iPad/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !installed);
-const HOME = 'https://fahody7799.github.io/jawla/'; // the lasting address; the copy inside Claude points there
+const HOME = 'https://fmotlaq.github.io/jawla/'; // the lasting address; the copy inside Claude points there
 const install = () => {
   if (inClaude) return `<section class="wrap" style="padding-bottom:0"><div class="note inst"><b>الموقع صار له رابط ثابت</b><p>يحفظ سجلك بجوالك ويشتغل بدون نت.${S.log.length ? ' انسخ سجلك من هنا، واسترجعه هناك من الإعدادات.' : ''}</p><div class="btns"><a class="btn main" href="${HOME}" target="_blank" rel="noopener">افتحه</a>${S.log.length ? '<button class="btn" data-a="copy">انسخ سجلي</button>' : ''}</div></div></section>`;
   if (installed) return '';
