@@ -23,16 +23,18 @@ function fitGiant() {
   let fs = Math.min(300, W0 * .5), m = at(fs); const w = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight); if (w > W0 * .92) { fs = Math.floor(fs * W0 * .92 / w); m = at(fs); }
   const up = m.actualBoundingBoxAscent - (fs + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2; g.style.setProperty('--fs', fs + 'px'); g.style.marginTop = (Number.isFinite(up) ? Math.round(up) : 0) + 'px';
 }
-document.fonts?.ready.then(fitGiant); document.fonts?.addEventListener?.('loadingdone', fitGiant);
+addEventListener('load', () => setTimeout(fitGiant, 700)); document.fonts?.ready.then(fitGiant); document.fonts?.addEventListener?.('loadingdone', fitGiant);
 // The same files run inside Claude and on their own address; only sharing, saving and installing differ.
 const inClaude = !!window.claude, installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), webkit = apple || (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
 const volatile = () => inClaude && webkit && !synced(); // Safari forgets a framed page's data when it closes
 const share = inClaude ? `<claude-share hidden><button class="icon" aria-label="شارك الموقع">${ic('share')}</button></claude-share>` : `<button class="icon" data-a="share" aria-label="شارك الموقع">${ic('share')}</button>`;
 let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (player.hidden && where === 'today' && $('#sheet').hidden) route(); });
-const inApp = /Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok|Twitter|Telegram|Line\//i.test(navigator.userAgent) || (/iPhone|iPad/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !installed);
+const inApp = /Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok|Twitter|Telegram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent) || (/iPhone|iPad/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && !installed);
+const HOME = 'https://fahody7799.github.io/jawla/'; // the lasting address; the copy inside Claude points there
 const install = () => {
-  if (inClaude || installed) return '';
+  if (inClaude) return `<section class="wrap" style="padding-bottom:0"><div class="note inst"><b>الموقع صار له رابط ثابت</b><p>يحفظ سجلك بجوالك ويشتغل بدون نت.${S.log.length ? ' انسخ سجلك من هنا، واسترجعه هناك من الإعدادات.' : ''}</p><div class="btns"><a class="btn main" href="${HOME}" target="_blank" rel="noopener">افتحه</a>${S.log.length ? '<button class="btn" data-a="copy">انسخ سجلي</button>' : ''}</div></div></section>`;
+  if (installed) return '';
   if (inApp) return `<section class="wrap" style="padding-bottom:0"><div class="note inst"><b>افتحه بالمتصفح</b><p>أنت داخل تطبيق ثاني، وسجلك ممكن يضيع. من القائمة فوق اختر «فتح في ${apple ? 'Safari' : 'Chrome'}».</p></div></section>`;
   if (S.opt.noinst || !(ask || apple)) return '';
   return `<section class="wrap" style="padding-bottom:0"><div class="note inst"><b>خلّه تطبيق بجوالك</b><p>يشتغل بدون نت، وسجلك ما يضيع.</p><div class="btns"><button class="btn main" data-a="${ask ? 'install' : 'howinst'}">${ask ? 'ثبّته' : 'كيف؟'}</button><button class="btn" data-a="noinst">مو الآن</button></div></div></section>`;
@@ -81,7 +83,7 @@ function welcome() {
   view.innerHTML = `<div class="page"><section class="world hero w-blue">${giant('جولة')}<div class="stagehost" id="st"><div class="noimg" style="background-image:url(${thumb('chest_press', 'blue')})"></div></div>
    <div class="bar"><span class="brand">${ic('plate')}جولة</span>${share}</div>
    <div class="foot"><h1 class="subs" style="font-size:21px">كم يوم تقدر تتمرن بالأسبوع؟</h1><button class="go" data-a="setprog" data-v="4">${num(4)} أيام</button><button class="go" data-a="setprog" data-v="5" style="background:none;color:var(--wi);box-shadow:inset 0 0 0 2px var(--wi)">${num(5)} أيام</button><p class="when">لو ما تضمن خمسة كل أسبوع، خذ أربعة. تقدر تغيّره بأي وقت.</p>${early() ? `<p class="when">${early()}</p>` : ''}</div></section>
-   <div class="side"><section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(36)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}" style="text-decoration:none">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
+   <div class="side">${inClaude ? install() : ''}<section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(36)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}" style="text-decoration:none">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
   stage.mount($('#st'), { world: 'blue', hi: { chest: 1, upperChest: 1, quads: 1, abs: 1, biceps: 1, sideDelt: 1, lats: 1, glutes: 1, triceps: 1, hams: 1, calves: 1 }, spin: true, margin: [.02, .02, .13, underFeet()] });
 }
 
