@@ -1,14 +1,12 @@
 // A small WebGL2 renderer: one athlete whose skin is re-fitted to his posed muscles every frame,
 // one machine made of moving parts, a soft key light with shadows and a see-through floor.
 import { sub, add, mul, dot, cross, norm, clamp, inv, mm, pt, dir, IDENT, RAD, frame, lerp, col, org } from './math3.js';
-import { B, M, PRIMS, R0, K, primRows, bindSkin } from './body.js';
+import { B, M, PRIMS, K, poseRows, boneTurns, bindSkin, smoothNormals, BONES, REACH } from './body.js';
 
-const MAXP = 28;
+const MAXP = 28, NB = BONES.length, ROW = 100;
 // Direction across the fibres of every muscle in the standing pose, and how many lines per metre.
 const FIB = new Float32Array(80); { const F = { chest: [.30, 1, 0, 78], upperChest: [.62, .80, 0, 78], frontDelt: [.35, .10, 1, 80], sideDelt: [.10, .15, 1, 80], rearDelt: [.35, .10, 1, 80], lats: [.75, .66, 0, 66], midBack: [.35, .94, 0, 70], traps: [.70, .72, 0, 66], lowerBack: [1, 0, .1, 90], biceps: [1, .84, .55, 84], triceps: [1, .84, .55, 84], forearm: [1, .84, .5, 80], abs: [1, 0, .15, 80], obliques: [.75, .66, .3, 70], glutes: [.68, .74, .2, 60], quads: [1, .13, .5, 72], hams: [1, .13, .5, 76], calves: [1, .13, .5, 86], adductors: [1, .13, .5, 70] };
   for (const m in F) if (m in M) { const [x, y, z, n] = F[m], l = Math.hypot(x, y, z); FIB.set([x / l, y / l, z / l, n], M[m] * 4); } }
-// shapes that swell when their muscle shortens: 1 biceps, 2 triceps, 3 quads, 4 hamstrings, 5 calves
-const MUSCLE_FLEX = { 1: 'biceps', 2: 'triceps', 3: 'quads', 4: 'hams', 5: 'calves' };
 const LIGHT = `
 uniform vec3 uKey,uKeyCol,uSky,uGround,uFill,uFillCol,uRimCol,uEye,uRoomA,uRoomB; uniform vec2 uRig; uniform float uBox; // uBox: brightness of the soft boxes; uRig: cosine and sine of the turntable
 uniform highp sampler2DShadow uSh; uniform highp sampler2D uShRaw; uniform mat4 uLVP; uniform float uExp; uniform vec3 uLx,uLy; uniform int uTap;
@@ -20,14 +18,16 @@ float shadow(vec3 P,vec3 N,float far){
   if(uTap<1) return 1.;
   float nl=dot(N,uKey); vec4 q=uLVP*vec4(P+N*mix(.034,.011,smoothstep(.05,.60,nl)),1.); vec3 c=q.xyz*.5+.5; if(c.x<0.||c.x>1.||c.y<0.||c.y>1.) return 1.;
   vec2 g=clamp(vec2(dot(N,uLx),dot(N,uLy))/max(nl,.10),-3.2,3.2);
-  float a=rnd(gl_FragCoord.xy)*6.2831,z=0.,n=0.; int nb=uTap/2;
-  for(int i=0;i<nb;i++){float r=sqrt((float(i)+.5)/float(nb))*.0145,t=a+float(i)*2.39996; vec2 f=vec2(cos(t),sin(t))*r; float d=texture(uShRaw,c.xy+f).r,e=c.z+dot(g,f)-.0022; if(d<e){z+=d-dot(g,f);n+=1.;}}
+  float a=rnd(gl_FragCoord.xy)*6.2831,z=0.,n=0.,l=0.; int nb=uTap;
+  for(int i=0;i<nb;i++){float r=sqrt((float(i)+.5)/float(nb))*.0145,t=float(i)*2.39996; vec2 f=vec2(cos(t),sin(t))*r; float d=texture(uShRaw,c.xy+f).r,e=c.z+dot(g,f)-.0022; if(d<e){z+=d-dot(g,f);n+=1.;l+=smoothstep(.045,.125,c.z-d+dot(g,f));}}
   if(n<.5) return 1.;
-  float away=c.z-z/n,w=clamp(away*.16,.0014,.0105),s=0.,let=far*smoothstep(.045,.125,away); if(let>.98) return 1.;
+  float away=c.z-z/n,w=clamp(away*.16,.0014,.0105),s=0.,let=far*l/n; if(let>.98) return 1.;
   for(int i=0;i<uTap;i++){float r=sqrt((float(i)+.5)/float(uTap))*w,t=a+float(i)*2.39996; vec2 f=vec2(cos(t),sin(t))*r; s+=texture(uSh,vec3(c.xy+f,c.z+dot(g,f)-.0012-w*.05));}
   s/=float(uTap);
   if(s>.01&&s<.99){float q=0.; for(int i=0;i<uTap;i++){float r=sqrt((float(i)+.25)/float(uTap))*w,t=a+1.2+float(i)*2.39996; vec2 f=vec2(cos(t),sin(t))*r; q+=texture(uSh,vec3(c.xy+f,c.z+dot(g,f)-.0012-w*.05));} s=(s+q/float(uTap))*.5;} // twice the care at the soft edge
   return mix(s,1.,let);}
+// The samples are turned differently in neighbouring pixels; on the floor, averaging each block of four hides the grain.
+float calm(float s){vec2 q=.5-fract(gl_FragCoord.xy*.5); return clamp(s+dFdx(s)*q.x*2.+dFdy(s)*q.y*2.,0.,1.);}
 float bar(float v,float a,float b,float s){return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v));}
 // What a polished surface sees: the coloured room, a wide soft box above, a tall strip on either side.
 vec3 room(vec3 r,float ro){
@@ -42,41 +42,49 @@ vec3 lit(vec3 base,float gloss,vec3 N,vec3 P,float ao,float metal){
   vec3 amb=mix(uGround,uSky,N.y*.5+.5)*ao; float f=max(dot(N,uFill),0.);
   float rim=pow(1.-nv,3.4)*smoothstep(-.35,.5,N.y+.35),F=.045+.955*pow(1.-nv,5.);
   vec3 R=room(reflect(-V,N),1.-gloss)*mix(ao,1.,.25);
-  return base*(1.-metal*.8)*(amb+uKeyCol*d*sh+uFillCol*f)+uKeyCol*sp*sh*mix(vec3(1.),base*1.6,metal)+uRimCol*rim+R*mix(vec3(F*mix(.35,1.6,gloss)),base*.95,metal);}
+  return base*(1.-metal*.8)*(amb+uKeyCol*d+uFillCol*f)+uKeyCol*sp*sh*mix(vec3(1.),base*1.6,metal)+uRimCol*rim+R*mix(vec3(F*mix(.35,1.6,gloss)),base*.95,metal);}
 vec3 tone(vec3 c){c*=uExp; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2));}`;
 
 const SKIN_V = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-layout(location=0) in vec3 aPos; layout(location=1) in uvec4 aBone; layout(location=2) in vec4 aW; layout(location=3) in vec4 aMus;
-uniform sampler2D uPrim,uBone; uniform int uN,uIt; uniform mat4 uVP; uniform float uHi[20]; uniform float uK,uSide;
+precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D;
+layout(location=0) in vec3 aPos; layout(location=1) in uvec4 aBone; layout(location=2) in vec4 aW; layout(location=3) in vec4 aMus; layout(location=4) in vec4 aZone; layout(location=5) in vec3 aNor; layout(location=6) in float aHi;
+uniform sampler2D uPrim,uBone; uniform highp usampler2D uNear; uniform int uIt; uniform mat4 uVP; uniform float uK;
 out vec3 vN,vP,vR; out float vHi,vHair,vCav; flat out int vMu;
 vec4 S(int b,int r){return texelFetch(uBone,ivec2(r,b),0);}
 void main(){
-  vec4 p4=vec4(aPos,1.); vec3 p=vec3(0.),n=vec3(0.,1.,0.); vCav=1.;
-  for(int k=0;k<4;k++){int b=int(aBone[k]); float w=aW[k]; if(w<.002) continue; p+=w*vec3(dot(S(b,0),p4),dot(S(b,1),p4),dot(S(b,2),p4));}
-  int reg=int(aMus.w+.5);
+  vec4 qr=vec4(0.),qd=vec4(0.); vec3 n=vec3(0.,1.,0.); vCav=1.;
+  for(int k=0;k<4;k++){int b=int(aBone[k]); float w=aW[k]; if(w<.002) continue; qr+=w*S(b,0); qd+=w*S(b,1);}
+  float ql=length(qr); qr/=ql; qd/=ql; vec3 p=aPos+2.*cross(qr.xyz,cross(qr.xyz,aPos)+qr.w*aPos)+2.*(qr.w*qd.xyz-qd.w*qr.xyz+cross(qr.xyz,qd.xyz)),n0=aNor+2.*cross(qr.xyz,cross(qr.xyz,aNor)+qr.w*aNor);
+  // how far this point belongs to the arms and legs; shapes out of its reach shrink away smoothly
+  vec2 all=vec2(aZone.x+aZone.y,aZone.z+aZone.w); vec4 own=vec4(aZone.x-aZone.y,aZone.y-aZone.x,aZone.z-aZone.w,aZone.w-aZone.z);
+  // where a limb joins the trunk, (md: the shoulder) and in a closed elbow or knee (jt), the skin moves partly along its own direction, which keeps folds calm
+  float jt=1.-smoothstep(.15,.5,abs(aMus.w-.5)),md=smoothstep(.06,.25,all.x)*smoothstep(1.,.8,all.x),mx=max(jt*.8,.4*max(smoothstep(0.,.25,all.x)*smoothstep(1.,.7,all.x),smoothstep(0.,.25,all.y)*smoothstep(1.,.7,all.y)));
+  float in_=0.; int row=gl_VertexID/${ROW}; ivec2 at=ivec2((gl_VertexID-row*${ROW})*${REACH / 4},row); // the shapes within his reach
   for(int it=0;it<uIt;it++){
     float s=0.; vec3 g=vec3(0.); int last=-1; vec3 lp=vec3(0.); vec4 i0,i1,i2;
-    for(int i=0;i<uN;i++){
+    for(int e=0;e<${REACH};e++){
+      int i=int(texelFetch(uNear,ivec2(at.x+(e>>2),at.y),0)[e&3]); if(i==255) break;
       vec4 f=texelFetch(uPrim,ivec2(3,i),0);
-      if((int(f.y+.5)&reg)==0) continue;
+      int lb=int(f.y+.5); float far=lb==0?smoothstep(0.,.3,all.x-f.z)+smoothstep(0.,.3,all.y-f.w):smoothstep(0.,.3,f.z-own[lb-1])+(f.w==0.?0.:smoothstep(0.,.15,(.5-aMus.w)*f.w)); if(far>.98) continue;
       int b=int(f.x+.5);
       if(b!=last){i0=S(b,3);i1=S(b,4);i2=S(b,5); lp=vec3(dot(i0,vec4(p,1.)),dot(i1,vec4(p,1.)),dot(i2,vec4(p,1.))); last=b;}
       vec4 r0=texelFetch(uPrim,ivec2(0,i),0),r1=texelFetch(uPrim,ivec2(1,i),0),r2=texelFetch(uPrim,ivec2(2,i),0);
       vec3 q=vec3(dot(r0,vec4(lp,1.)),dot(r1,vec4(lp,1.)),dot(r2,vec4(lp,1.)));
-      vec3 m=q.x*r0.xyz+q.y*r1.xyz+q.z*r2.xyz; float k0=length(q),k1=max(length(m),1e-4),d=k0*(k0-1.)/k1;
+      vec3 m=q.x*r0.xyz+q.y*r1.xyz+q.z*r2.xyz; float k0=length(q),k1=max(length(m),1e-4),d=k0*(k0-1.)/k1+far*.12;
       if(d>.12) continue;
       float w=exp(-d/uK); s+=w; m*=w/k1; g+=m.x*i0.xyz+m.y*i1.xyz+m.z*i2.xyz;
     }
     if(s<=0.) break;
-    vCav=length(g)/s; n=normalize(g+vec3(1e-6)); float D=-uK*log(s); p-=n*(D<0.?D*(1.-smoothstep(.020,.045,-D)):min(D,.05));
+    vCav=length(g)/s; n=normalize(g+vec3(1e-6)); float D=-uK*log(s); in_=-D; vec3 u=normalize(mix(n,n0,mx)); float nu=dot(n,u),mv=D<0.?D*(1.-smoothstep(.020+jt*.040-md*.012,.045+jt*.090-md*.020,-D))*smoothstep(-.05,.45,nu):min(D,.05); p-=u*clamp(mv/max(.5,nu),-.05,.05);
   }
+  // skin tucked inside a fold keeps a calm normal and no dark, so the crease beside it stays a clean line
+  float hid=smoothstep(.003,.014,in_); vCav=mix(vCav,1.,max(hid,.8*smoothstep(.06,.22,all.x)*smoothstep(1.,.86,all.x))); n=normalize(mix(n,n0,hid));
   vN=n; vP=p; vR=aPos;
-  vHi=mix(uHi[int(aMus.x+.5)],uHi[int(aMus.y+.5)],aMus.z)*(uSide*aPos.x<-.001?0.:1.);
+  vHi=aHi;
   vMu=int((aMus.z<.5?aMus.x:aMus.y)+.5);
   // shorts and hair sit a little proud of the skin
   float mid=step(abs(aPos.x),.3);
-  float sh=mid*smoothstep(.594,.606,aPos.y)*smoothstep(1.018,1.008,aPos.y);
+  float sh=mid*smoothstep(.556,.568,aPos.y)*smoothstep(1.018,1.008,aPos.y);
   float z=aPos.z,hl=1.694+.90*clamp(z-.026,0.,.040)+.10*max(z-.066,0.)-1.05*clamp(-z-.018,0.,.062);
   float hr=mid*smoothstep(-.004,.008,aPos.y-hl);
   vHair=aPos.y-hl; p+=n*(.006*sh+.007*hr);
@@ -95,35 +103,35 @@ void main(){
   float jaw=1.652-.30*max(vR.z-.03,0.), brd=body*smoothstep(jaw+.010,jaw-.012,vR.y)*smoothstep(1.578,1.600,vR.y)*smoothstep(-.004,.022,vR.z);
   c=mix(c,uHair,max(hair,brd*.42));
   // shorts
-  float sm=body*smoothstep(.600-e,.600+e,vR.y)*smoothstep(1.012+e,1.012-e,vR.y);
+  float sm=body*smoothstep(.562-e,.562+e,vR.y)*smoothstep(1.012+e,1.012-e,vR.y);
   vec3 sc=uShort; float ax=abs(vR.x);
   float cx=.092+(.945-vR.y)*.115, ez=fwidth(vR.z)+1e-5, st=smoothstep(.0075+ez,.0075-ez,abs(vR.z+.004))*step(cx,ax);
-  sc=mix(sc,uStripe,st*step(vR.y,.985)); sc=mix(sc,sc*.7,smoothstep(.985-e,.985+e,vR.y)); sc=mix(sc,sc*.75,smoothstep(.612+e,.612-e,vR.y));
+  sc=mix(sc,uStripe,st*step(vR.y,.985)); sc=mix(sc,sc*.7,smoothstep(.985-e,.985+e,vR.y)); sc=mix(sc,sc*.75,smoothstep(.574+e,.574-e,vR.y));
   c=mix(c,sc,sm);
   // the breastbone stays bare, so the chest reads as two halves
   float ex=fwidth(vR.x)+1e-5, bw=.0042+.42*max(vR.y-1.392,0.)+.55*max(1.304-vR.y,0.), bone=(1.-smoothstep(bw-ex,bw+ex,ax))*step(0.,vR.z)*smoothstep(1.262,1.272,vR.y)*smoothstep(1.45,1.44,vR.y);
-  float h=clamp(vHi,0.,1.)*(1.-bone); float k=smoothstep(.30,.62,h)*min(1.,h*1.25);
+  float h=clamp(vHi,0.,1.)*(1.-bone),k=smoothstep(.42,.72,h),aid=smoothstep(.12,.27,h); // red: the muscle this is for. pink: a muscle that helps
   // fine lines along each muscle, the way an anatomy plate is drawn
   vec4 fb=uFib[vMu]; vec3 q=vec3(ax,vR.y,vR.z); float u=dot(q,fb.xyz)*fb.w+.55*sin(dot(q,fb.yzx)*31.+ax*17.)+.35*sin(q.y*57.+q.z*23.),fu=fwidth(u),ln=abs(fract(u)-.5)*2.;
   float fine=smoothstep(.10,.75,ln)*.5+.5; fine=mix(fine,.80,smoothstep(.22,.62,fu)); vec3 hot=uHot*mix(.80,1.07,fine);
-  k=mix(k,smoothstep(.46,.60,h),sm); c=mix(c,hot,k); // the shorts stay black unless the muscle under them really works
+  c=mix(mix(c,mix(mix(uSkin,uHot,.42)*mix(.92,1.04,fine),mix(sc,uHot,.30),sm),aid),mix(hot,hot*.60,sm),k); // under the shorts the red is deeper, and a helping muscle is dark red instead of pink
   float cav=smoothstep(.62,.99,vCav); float ao=mix(.55,1.,smoothstep(-.7,.6,N.y+.35))*mix(.42,1.,cav); c*=mix(.70,1.,cav);
   vec3 L=lit(c,gl+k*.25,N,vP,ao,0.);
-  L+=uHot*k*uPulse;
+  L+=uHot*k*uPulse*mix(1.,.55,sm);
   o=vec4(tone(L),uMirror>0.?smoothstep(.95,.0,vP.y):1.);
 }`;
 const RIG_V = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aInf; // part a, part b, blend, material
-uniform vec4 uPart[${MAXP * 3}]; uniform mat4 uVP; out vec3 vN,vP; flat out int vM; out vec3 vL;
+uniform vec4 uPart[${MAXP * 3}]; uniform mat4 uVP; out vec3 vN,vP; flat out int vM;
 void main(){ int a=int(aInf.x+.5)*3,b=int(aInf.y+.5)*3; vec4 p=vec4(aPos,1.);
   vec3 A=vec3(dot(uPart[a],p),dot(uPart[a+1],p),dot(uPart[a+2],p)),C=vec3(dot(uPart[b],p),dot(uPart[b+1],p),dot(uPart[b+2],p));
   vec4 n=vec4(aNor,0.); vec3 Na=vec3(dot(uPart[a],n),dot(uPart[a+1],n),dot(uPart[a+2],n)),Nc=vec3(dot(uPart[b],n),dot(uPart[b+1],n),dot(uPart[b+2],n));
-  vP=mix(A,C,aInf.z); vN=mix(Na,Nc,aInf.z); vM=int(aInf.w+.5); vL=aPos; gl_Position=uVP*vec4(vP,1.); }`;
+  vP=mix(A,C,aInf.z); vN=mix(Na,Nc,aInf.z); vM=int(aInf.w+.5); gl_Position=uVP*vec4(vP,1.); }`;
 const RIG_F = `#version 300 es
-precision highp float; precision highp int; in vec3 vN,vP,vL; flat in int vM; out vec4 o; uniform vec4 uPal[16]; uniform float uMirror;
+precision highp float; precision highp int; in vec3 vN,vP; flat in int vM; out vec4 o; uniform vec4 uPal[16]; uniform float uMirror;
 ${LIGHT}
-void main(){ vec3 N=normalize(vN); int M=vM; if(M==9||M==10) M=vL.y<-.0655?10:9; vec4 m=uPal[M]; float metal=vM==3?1.:0.;
+void main(){ vec3 N=normalize(vN); vec4 m=uPal[vM]; float metal=vM==3?1.:0.;
   float ao=mix(.6,1.,smoothstep(-.7,.7,N.y+.35))*mix(.72,1.,smoothstep(0.,.35,vP.y));
   o=vec4(tone(lit(m.rgb,m.a,N,vP,ao,metal)),uMirror>0.?smoothstep(.95,.0,vP.y):1.); }`;
 const PICK_F = `#version 300 es
@@ -135,22 +143,21 @@ layout(location=0) in vec2 aPos; uniform mat4 uVP; uniform vec3 uC; out vec3 vP;
 const FLOOR_F = `#version 300 es
 precision highp float; in vec3 vP; out vec4 o; uniform vec3 uC; uniform float uShade,uMirror; uniform sampler2D uRef; uniform vec2 uRes;
 ${LIGHT}
-void main(){ float r=length(vP.xz-uC.xz),sh=(1.-shadow(vP,vec3(0.,1.,0.),0.))*uShade*smoothstep(3.6,1.2,r); vec3 c=vec3(0.); float a=0.;
+void main(){ float r=length(vP.xz-uC.xz),s0=shadow(vP,vec3(0.,1.,0.),0.),sh=(1.-calm(s0))*uShade*smoothstep(3.6,1.2,r); vec3 c=vec3(0.); float a=0.;
   if(uMirror>0.){ vec2 uv=gl_FragCoord.xy/uRes; float t0=rnd(gl_FragCoord.xy)*6.2831; for(int i=0;i<8;i++){float q=sqrt((float(i)+.5)/8.),t=t0+float(i)*2.39996; vec4 s=texture(uRef,uv+vec2(cos(t)*.0045,sin(t)*.0075)*q); c+=s.rgb*s.a; a+=s.a;}
     float g=pow(1.-clamp(normalize(uEye-vP).y,0.,1.),2.)*uMirror*smoothstep(3.2,1.3,r)/8.; c*=g; a*=g; }
   o=vec4(c,a+(1.-a)*sh); }`;
 
+// All programs are asked for at once, and the phone builds them while the body is being prepared. The answer is read at first use.
 const prog = (gl, v, f) => {
-  const p = gl.createProgram();
-  for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
-    const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
-    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o));
-    gl.attachShader(p, o);
-  }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
-  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-  return { p, u };
+  const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, c]) => { const o = gl.createShader(t); gl.shaderSource(o, c); gl.compileShader(o); gl.attachShader(p, o); return o; }); let u = null;
+  gl.linkProgram(p);
+  return { p, get u() {
+    if (u) return u;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error([...sh.map(o => gl.getShaderInfoLog(o)), gl.getProgramInfoLog(p)].filter(Boolean).join(' '));
+    u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+    return u;
+  } };
 };
 const lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 export const hexLin = lin;
@@ -161,21 +168,23 @@ const look = (e, c, up) => { const z = norm(sub(e, c)), x = norm(cross(up, z)), 
 const m4 = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
 
 export class Stage {
-  constructor(canvas, mesh) {
+  constructor(canvas, mesh) { // the body can follow later, with dress()
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.c = canvas; this.gl = gl; this.mesh = mesh; this.dpr = 1;
     this.cam = { yaw: 35, pitch: 12, dist: 4, fov: 30, target: [0, 0.9, 0] };
     this.look = {}; this.hi = new Float32Array(20); this.pulse = 0.2;
-    this.init();
+    this.begin(); if (mesh) this.dress(mesh);
   }
-  init() {
+  init() { this.begin(); this.dress(this.mesh); }
+  begin() {
     const gl = this.gl;
     this.pSkin = prog(gl, SKIN_V, SKIN_F); this.pRig = prog(gl, RIG_V, RIG_F); this.pFloor = prog(gl, FLOOR_V, FLOOR_F);
     this.pPick = prog(gl, SKIN_V, PICK_F); this.dSkin = prog(gl, SKIN_V, DEPTH_F); this.dRig = prog(gl, RIG_V, DEPTH_F);
     const tex = (w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); return t; };
-    this.tPrim = tex(4, PRIMS.length); this.tBone = tex(6, 32);
-    this.primData = new Float32Array(PRIMS.length * 16); this.boneData = new Float32Array(32 * 24);
+    this.tPrim = tex(4, PRIMS.length); this.tBone = tex(6, NB);
+    this.tNear = gl.createTexture();
+    this.primData = new Float32Array(PRIMS.length * 16); this.boneData = new Float32Array(NB * 24);
     const SZ = this.SZ = 1024;
     this.tSh = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tSh); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SZ, SZ);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -185,25 +194,31 @@ export class Stage {
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.rawSh = gl.createSampler(); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(this.rawSh, k, v); gl.bindSampler(3, this.rawSh);
     this.fRef = null;
-    const { skin, fist, hand, shoe } = this.mesh, bind = skin.bind || bindSkin(skin.pos);
+  }
+  dress(mesh) {
+    const gl = this.gl, { skin, fist, hand, shoe } = this.mesh = mesh, bind = skin.bind ||= bindSkin(skin);
     const buf = (t, d) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
+    { const w = ROW * REACH / 4, h = Math.ceil(skin.pos.length / 3 / ROW), d = new Uint8Array(w * h * 4).fill(255); d.set(bind.list); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.tNear); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8UI, w, h); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, d); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.activeTexture(gl.TEXTURE0); }
     this.vSkin = gl.createVertexArray(); gl.bindVertexArray(this.vSkin);
     buf(gl.ARRAY_BUFFER, skin.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     buf(gl.ARRAY_BUFFER, bind.bone); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_BYTE, 0, 0);
     buf(gl.ARRAY_BUFFER, bind.wt); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
     buf(gl.ARRAY_BUFFER, bind.mus); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+    buf(gl.ARRAY_BUFFER, smoothNormals(skin.pos, skin.idx)); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 3, gl.FLOAT, false, 0, 0);
+    this.bind = bind; this.glow = null; this.bHi = buf(gl.ARRAY_BUFFER, new Float32Array(skin.pos.length / 3)); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 0, 0);
+    buf(gl.ARRAY_BUFFER, bind.zone); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
     buf(gl.ELEMENT_ARRAY_BUFFER, skin.idx); this.nSkin = skin.idx.length;
     // hands and shoes share the machine shader: parts 0-5 = handL handR footL toeL footR toeR
     const pos = [], nor = [], inf = [], idx = [];
-    const put = (m, sx, pa, pb, blend, mat) => { const o = pos.length / 3; for (let i = 0; i < m.pos.length / 3; i++) { const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2]; pos.push(x * sx, y, z); nor.push(m.nor[i * 3] * sx, m.nor[i * 3 + 1], m.nor[i * 3 + 2]); inf.push(pa, pb, blend(x, y, z), mat(x, y, z)); } for (let i = 0; i < m.idx.length; i += 3) sx > 0 ? idx.push(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2]) : idx.push(o + m.idx[i], o + m.idx[i + 2], o + m.idx[i + 1]); };
+    const put = (m, sx, pa, pb, blend, mat) => { const o = pos.length / 3; for (let i = 0; i < m.pos.length / 3; i++) { const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2]; pos.push(x * sx, y, z); nor.push(m.nor[i * 3] * sx, m.nor[i * 3 + 1], m.nor[i * 3 + 2]); inf.push(pa, pb, blend(x, y, z), mat(i)); } for (let i = 0; i < m.idx.length; i += 3) sx > 0 ? idx.push(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2]) : idx.push(o + m.idx[i], o + m.idx[i + 2], o + m.idx[i + 1]); };
     const z0 = () => 0, sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
     // Two sets of hands: wrapped around a handle, or closed. Which one is drawn depends on the picture.
     put(fist, 1, 0, 0, z0, () => 8); put(fist, -1, 1, 1, z0, () => 8); const h0 = idx.length; put(hand, 1, 0, 0, z0, () => 8); put(hand, -1, 1, 1, z0, () => 8); const h1 = idx.length;
-    const sb = (x, y, z) => sm(0.105, 0.145, z), mt = (x, y, z) => y < -0.0655 ? 10 : 9;
+    const sb = (x, y, z) => sm(0.105, 0.145, z), mt = i => shoe.mat[i];
     put(shoe, 1, 2, 3, sb, mt); put(shoe, -1, 4, 5, sb, mt);
     this.gExtra = this.upload({ pos, nor, inf, idx }); this.cut = [h0, h1, idx.length];
     this.vFloor = gl.createVertexArray(); gl.bindVertexArray(this.vFloor); buf(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
+    gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); [this.pSkin, this.pRig, this.pFloor, this.dSkin, this.dRig].forEach(p => p.u); // a phone that cannot build one says so here
   }
   upload(g) {
     const gl = this.gl, v = gl.createVertexArray(); gl.bindVertexArray(v); const bs = [];
@@ -216,16 +231,20 @@ export class Stage {
   }
   free(g) { if (!g) return; g.bs.forEach(b => this.gl.deleteBuffer(b)); this.gl.deleteVertexArray(g.v); }
   setMachine(geo) { this.free(this.gMach); this.gMach = geo && geo.idx.length ? this.upload(geo) : null; }
+  paint() {
+    const key = this.hi.join() + (this.side || 0); if (key === this.glow) return; this.glow = key;
+    const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.bHi); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.bind.glow(this.hi, this.side || 0)); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
   // bones: matrices from solve(); parts: list of 3x4 transforms for the machine; flex: muscle swelling
   setPose(bones, parts, flex) {
     this.bones = bones; this.parts = parts || []; const d = this.boneData;
-    for (let b = 0; b < 32; b++) { const w = bones[b], s = mm(w, inv(R0[b])), i = inv(w); for (let k = 0; k < 12; k++) { d[b * 24 + k] = s[k]; d[b * 24 + 12 + k] = i[k]; } }
+    const turns = boneTurns(bones);
+    for (let b = 0; b < NB; b++) { const s = turns[b], i = inv(bones[b]); for (let k = 0; k < 8; k++) d[b * 24 + k] = s[k]; for (let k = 0; k < 12; k++) d[b * 24 + 12 + k] = i[k]; }
     const q = this.primData, first = !this.primReady; this.primReady = true;
     PRIMS.forEach((p, i) => {
-      if (!first && !p.opt) return;
-      const f = p.opt && flex ? flex[MUSCLE_FLEX[p.opt]] || 0 : 0;
-      q.set(primRows(p, 1 + 0.2 * f, 1 - 0.1 * f), i * 16);
-      if (first) { q[i * 16 + 12] = p.bone; q[i * 16 + 13] = p.vis; q[i * 16 + 14] = p.muscle; }
+      if (!first && !p.opt && !p.span && !p.bent) return;
+      q.set(poseRows(p, bones, flex), i * 16);
+      if (first) { q[i * 16 + 12] = p.bone; q[i * 16 + 13] = p.limb; q[i * 16 + 14] = p.zone[0]; q[i * 16 + 15] = p.zone[1]; }
     });
   }
   resize(w, h, dpr) { const W = Math.round(w * dpr), H = Math.round(h * dpr); if (this.c.width !== W || this.c.height !== H) { this.c.width = W; this.c.height = H; } this.dpr = dpr; }
@@ -246,8 +265,8 @@ export class Stage {
     return { VP: m4(P, look(e, target, [0, 1, 0])), e };
   }
   render() {
-    const gl = this.gl, k = this.look; if (!this.bones || gl.isContextLost()) return;
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tBone); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 6, 32, gl.RGBA, gl.FLOAT, this.boneData);
+    const gl = this.gl, k = this.look; if (!this.bones || gl.isContextLost()) return; this.paint();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tBone); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 6, NB, gl.RGBA, gl.FLOAT, this.boneData);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tPrim); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, PRIMS.length, gl.RGBA, gl.FLOAT, this.primData);
     const extra = new Float32Array(MAXP * 12), mach = new Float32Array(MAXP * 12);
     [B.handL, B.handR, B.footL, B.toeL, B.footR, B.toeR].forEach((b, i) => { let m = this.bones[b]; if (b === B.toeL || b === B.toeR) m = mm(m, [1, 0, 0, 0, 0, 1, 0, 0.075, 0, 0, 1, -0.125]); extra.set(m, i * 12); });
@@ -256,8 +275,8 @@ export class Stage {
     // Stage lights. 0: only the working muscle glows. Then the edge light, then the main light. Above 1: a flash.
     const on = this.on ?? 1, up = (a, b) => { const t = clamp((on - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, kRim = up(0, .32) * (1.7 - .7 * up(.3, 1)), kKey = up(.25, 1), kAmb = .05 + .95 * up(.12, .95), kExp = Math.max(1, on), dimmed = (v, f) => v.map(x => x * f);
     const lc = k.lightAt || [c[0], 0.8, c[2]], R = k.reach || 1.75, lx = norm(cross([0, 1, 0.01], key)), ly = cross(key, lx), LVP = m4(ortho(R, R, 0.1, 9), look(add(lc, mul(key, 4.5)), lc, [0, 1, 0.01]));
-    const skin = (P, vp, it) => { gl.useProgram(P.p); gl.uniform1i(P.u.uBone, 0); gl.uniform1i(P.u.uPrim, 1); gl.uniform1i(P.u.uN, PRIMS.length); gl.uniform1i(P.u.uIt, it); gl.uniform1f(P.u.uK, K); gl.uniformMatrix4fv(P.u.uVP, false, vp); if (P.u.uHi) gl.uniform1fv(P.u.uHi, this.hi); if (P.u.uSide) gl.uniform1f(P.u.uSide, this.side || 0); gl.bindVertexArray(this.vSkin); };
-    const rig = (P, vp, g, m) => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.uniform4fv(P.u.uPart, m); gl.bindVertexArray(g.v); if (g !== this.gExtra) return gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); const [h0, h1, end] = this.cut, a = this.closed ? h0 : 0; gl.drawElements(gl.TRIANGLES, h1 - h0, gl.UNSIGNED_INT, a * 4); gl.drawElements(gl.TRIANGLES, end - h1, gl.UNSIGNED_INT, h1 * 4); };
+    const skin = (P, vp, it) => { gl.useProgram(P.p); gl.uniform1i(P.u.uBone, 0); gl.uniform1i(P.u.uPrim, 1); gl.uniform1i(P.u.uNear, 5); gl.uniform1i(P.u.uIt, it); gl.uniform1f(P.u.uK, K); gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.bindVertexArray(this.vSkin); };
+    const rig = (P, vp, g, m) => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, vp); gl.uniform4fv(P.u.uPart, m); gl.bindVertexArray(g.v); if (g !== this.gExtra) return gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); const [h0, h1, end] = this.cut, a = this.closed ? h0 : 0; gl.drawElements(gl.TRIANGLES, a ? h1 - h0 : h0, gl.UNSIGNED_INT, a * 4); gl.drawElements(gl.TRIANGLES, end - h1, gl.UNSIGNED_INT, h1 * 4); };
     // shadow pass
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fSh); gl.viewport(0, 0, this.SZ, this.SZ); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
     if (!k.noBody) { skin(this.dSkin, LVP, (this.passes || 3) > 2 ? 2 : 1); gl.drawElements(gl.TRIANGLES, this.nSkin, gl.UNSIGNED_INT, 0); rig(this.dRig, LVP, this.gExtra, extra); }
@@ -275,7 +294,7 @@ export class Stage {
       if (k.noBody) return;
       light(this.pSkin); skin(this.pSkin, vp, passes); const u = this.pSkin.u; gl.uniform4fv(u.uFib, FIB);
       gl.uniform3fv(u.uSkin, k.skin || lin('#e9e4dc')); gl.uniform3fv(u.uHair, k.hair || lin('#3b3632')); gl.uniform3fv(u.uShort, k.short || lin('#2a2c31')); gl.uniform3fv(u.uStripe, k.stripe || lin('#ffffff')); gl.uniform3fv(u.uHot, k.hot || lin('#e5202c')); gl.uniform1f(u.uPulse, this.pulse * (.35 + .65 * kKey) + .26 * (1 - kKey));
-      gl.enable(gl.CULL_FACE); gl.cullFace(flip ? gl.FRONT : gl.BACK); gl.drawElements(gl.TRIANGLES, this.nSkin, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+      gl.drawElements(gl.TRIANGLES, this.nSkin, gl.UNSIGNED_INT, 0);
     };
     const glass = this.reflect !== false && !k.noFloor ? k.mirror ?? .3 : 0, mirrored = glass > 0 && this.mirrorTarget();
     if (mirrored) {
@@ -301,7 +320,7 @@ export class Stage {
     const gl = this.gl; if (!this.bones || gl.isContextLost()) return 0;
     const px = Math.round(x * this.dpr), py = this.c.height - Math.round(y * this.dpr), { VP } = this.matrices(), P = this.pPick, out = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.c.width, this.c.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(px - 1, py - 1, 3, 3); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(P.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tBone); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tPrim); gl.uniform1i(P.u.uBone, 0); gl.uniform1i(P.u.uPrim, 1); gl.uniform1i(P.u.uN, PRIMS.length); gl.uniform1i(P.u.uIt, 3); gl.uniform1f(P.u.uK, K); gl.uniformMatrix4fv(P.u.uVP, false, VP);
+    gl.useProgram(P.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tBone); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tPrim); gl.uniform1i(P.u.uBone, 0); gl.uniform1i(P.u.uPrim, 1); gl.uniform1i(P.u.uNear, 5); gl.uniform1i(P.u.uIt, 3); gl.uniform1f(P.u.uK, K); gl.uniformMatrix4fv(P.u.uVP, false, VP);
     gl.enable(gl.CULL_FACE); gl.bindVertexArray(this.vSkin); gl.drawElements(gl.TRIANGLES, this.nSkin, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE); gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null);
     this.render(); return out[1] > 200 ? Math.round(out[0] / 255 * 64) : 0;
   }

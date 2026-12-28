@@ -36,7 +36,7 @@ const handles = (g, s, p, d, l = 0.13, r = 0.0165) => { g.mat('grip').tube(mad(p
 const press = (root, pitch) => { const R = rotX(pitch * RAD); return v => add(root, dir(R, v)); };
 
 def('chest_press', {
-  cam: { yaw: 28, pitch: 10 }, hi: { chest: 1, upperChest: .55, triceps: .5, frontDelt: .5 },
+  cam: { yaw: 28, pitch: 10 }, hi: { chest: 1, upperChest: .62, triceps: .36, frontDelt: .36 },
   root: [0, 0.575, 0], pitch: -9, piv: [0, 1.74, 0.31], y: 0.93,
   grip(s) { const z = lerp(0.135, 0.538, s); const L0 = Math.hypot(this.piv[1] - this.y, this.piv[2] - 0.135), y = this.piv[1] - Math.sqrt(L0 * L0 - (z - this.piv[2]) ** 2); return [lerp(0.30, 0.235, s), y, z]; },
   build(g) {
@@ -57,7 +57,7 @@ def('chest_press', {
 });
 
 def('incline_press', {
-  cam: { yaw: 34, pitch: 9 }, hi: { upperChest: 1, chest: .6, frontDelt: .6, triceps: .5 },
+  cam: { yaw: 34, pitch: 9 }, hi: { upperChest: 1, chest: .62, frontDelt: .36, triceps: .36 },
   root: [0, 0.53, 0.10], pitch: -34,
   k() { const R = rotX(this.pitch * RAD), S = add(this.root, dir(R, [0, 0.473, 0])); return { R, S, t: dir(R, [0, 1, 0]), n: dir(R, [0, 0, 1]) }; },
   line(s) { const { S, t, n } = this.k(); return add(S, add(mul(t, lerp(-0.085, 0.03, s)), mul(n, lerp(0.125, 0.635, s)))); },
@@ -80,7 +80,7 @@ def('incline_press', {
 });
 
 def('shoulder_press', {
-  cam: { yaw: 42, pitch: 7 }, hi: { frontDelt: 1, sideDelt: .7, triceps: .5, upperChest: .3 },
+  cam: { yaw: 42, pitch: 7 }, hi: { frontDelt: 1, sideDelt: .36, triceps: .36 },
   root: [0, 0.575, 0], pitch: -7, piv: [0, 1.235, -0.62],
   grip(s) { const y = lerp(1.115, 1.715, smooth(s) * 0.25 + s * 0.75), d = Math.hypot(1.115 - this.piv[1], 0.085 - this.piv[2]); return [lerp(0.305, 0.235, s), y, this.piv[2] + Math.sqrt(d * d - (y - this.piv[1]) ** 2)]; },
   build(g) {
@@ -105,7 +105,7 @@ const deck = (g, o) => { // two arms turning on upright posts above the shoulder
   both(s => { g.part(s > 0 ? 1 : 2).mat('move'); g.beam([0, -0.015, 0], [0, -0.015, r + 0.05], 0.05, 0.05); g.beam([0, 0, r + 0.045], [0, y - py - 0.13, r + 0.045], 0.042, 0.042, 0.01, [0, 0, 1]); g.mat('grip').bar([[0, y - py + 0.11, r + 0.045], [0, y - py + 0.11, r], [0, y - py - 0.11, r], [0, y - py - 0.11, r + 0.045]], 0.0165, 0.028); });
 };
 def('pec_deck', {
-  cam: { yaw: 32, pitch: 13 }, hi: { chest: 1, upperChest: .6, frontDelt: .35 },
+  cam: { yaw: 32, pitch: 13 }, hi: { chest: 1, upperChest: .62 },
   root: [0, 0.575, 0], pitch: -5, o: { px: 0.20, pz: 0.0, py: 1.70, r: 0.585, y: 0.985 },
   build(g) {
     feet(g, 0.24, -0.72, 0.42); seat(g, 0.47, 0.05); const at = back(g, this.root, this.pitch, { h: 0.74, w: 0.27 });
@@ -121,7 +121,7 @@ def('pec_deck', {
 
 const cableColumn = (g, x, z, R, { liftPart, h = 2.12, py = 0.16 }) => { tower(g, z, { x, R, liftPart, h, w: 0.36, n: 14, up: 4 }); };
 def('lateral_cable', {
-  cam: { yaw: -18, pitch: 7 }, hi: { sideDelt: 1, frontDelt: .35 }, side: 1,
+  cam: { yaw: 26, pitch: 14 }, hi: { sideDelt: 1 }, side: 1,
   build(g) {
     cableColumn(g, -0.84, 0.02, rotY(90 * RAD), { liftPart: 1 }); g.part(0).mat('frame').beam([-0.84, 0.035, -0.35], [-0.84, 0.035, 0.40], 0.10, 0.05); 
     g.mat('dark').box([-0.70, 0.15, 0.17], [0.06, 0.10, 0.06], 0.012); g.wheel([-0.67, 0.15, 0.17], [0, 0, 1], 0.045); g.mat('steel').tube([-0.70, 0.04, 0.17], [-0.70, 2.05, 0.17], 0.017); g.mat('frame').beam([-0.84, 0.05, 0.17], [-0.70, 0.05, 0.17], 0.06, 0.05); g.beam([-0.84, 2.06, 0.17], [-0.68, 2.06, 0.17], 0.06, 0.05);
@@ -155,7 +155,7 @@ def('overhead_triceps', {
 
 /* ================================================= PULL */
 def('chest_row', {
-  cam: { yaw: 122, pitch: 11 }, hi: { midBack: 1, lats: .85, rearDelt: .5, biceps: .45, traps: .3 },
+  cam: { yaw: 122, pitch: 11 }, hi: { midBack: 1, lats: 1, rearDelt: .36, biceps: .36 },
   root: [0, 0.585, 0], pitch: 7, piv: [0, 0.16, 0.43],
   grip(s) { const a = lerp(23, -21, s) * RAD, l = 0.80; return [lerp(0.215, 0.27, s), this.piv[1] + l * Math.cos(a), this.piv[2] + l * Math.sin(a)]; },
   build(g) {
@@ -164,17 +164,17 @@ def('chest_row', {
     g.mat('frame').beam(at(0.30, 0.21), [0, 0.80, 0.46], 0.06, 0.06); g.beam([0, 0.05, 0.46], [0, 1.0, 0.46], 0.08, 0.09, 0.012, [0, 0, 1]); g.beam([-0.24, 0.05, 0.46], [0.24, 0.05, 0.46], 0.07, 0.05); g.beam([-0.24, 0.05, 0.0], [0.24, 0.05, 0.0], 0.07, 0.05); g.beam([0, 0.16, 0.46], [0, 0.16, 0.42], 0.08, 0.08);
     g.mat('dark').tube([-0.37, 0.16, 0.43], [0.37, 0.16, 0.43], 0.024); g.mat('frame').tube([-0.27, 0.21, 0.66], [0.27, 0.21, 0.66], 0.02); g.mat('grip'); both(s => g.box([s * 0.19, 0.205, 0.64], [0.13, 0.02, 0.26], 0.006, rotX(-28 * RAD)));
     g.part(1); both(s => { const x = s * 0.335; g.mat('move').beam([x, 0, 0], [x, 0, 0.72], 0.045, 0.062); g.mat('steel').tube([x, 0, 0], [x + s * 0.03, 0, 0], 0.045, 20); g.mat('grip').bar([[x, 0, 0.70], [s * 0.235, 0, 0.70], [s * 0.235, 0, 0.87], [x - s * 0.0, 0, 0.87]], 0.0165, 0.03); g.mat('move').beam([x, 0, 0.70], [x, 0, 0.89], 0.04, 0.05); });
-    tower(g, 0.92, { liftPart: 2, h: 1.62 }); g.cable(3);
+    tower(g, 0.92, { liftPart: 2, h: 1.36 }); g.cable(3);
   },
   at(s) {
     const q = this.grip(s);
     return { pose: { root: { pos: this.root, pitch: this.pitch }, spine: { flex: lerp(4, -5, s) }, neck: { flex: -4 }, legs: { sole: [0.19, 0.205, 0.60], toe: [0.1, 0.45, 1], up: [0, 0.9, -0.4], pole: [0.3, 0.8, 0.9] }, arms: { grip: q, thumb: [0, Math.cos(0.1), 0.12], pole: [0.35, -0.45, -1], prot: lerp(16, -14, s), wrist: 0 } },
-      parts: [IDENT, aim(this.piv, [0, q[1], q[2]], [0, 0, -1]), lift(0.32 * s), span([0, 0.12 + 13 * 0.036 + 0.1 + 0.32 * s, 0.92], [0, 1.58, 0.92])], flex: { biceps: s }, trace: q };
+      parts: [IDENT, aim(this.piv, [0, q[1], q[2]], [0, 0, -1]), lift(0.32 * s), span([0, 0.12 + 13 * 0.036 + 0.1 + 0.32 * s, 0.92], [0, 1.31, 0.92])], flex: { biceps: s }, trace: q };
   }
 });
 
 const pulldown = (wide) => ({
-  cam: { yaw: wide ? 146 : 128, pitch: 6 }, hi: wide ? { lats: 1, midBack: .6, biceps: .5, rearDelt: .3 } : { lats: 1, midBack: .6, biceps: .55, rearDelt: .3 },
+  cam: { yaw: wide ? 146 : 128, pitch: 6 }, hi: { lats: 1, midBack: .62, biceps: .36 },
   root: [0, 0.585, 0], top: [0, 2.20, 0.30],
   build(g) {
     feet(g, 0.25, -0.30, 0.98); seat(g, 0.48, 0.02, 0.34, 0.36);
@@ -186,17 +186,17 @@ const pulldown = (wide) => ({
     else { g.bar([[-0.215, 0, 0], [0.215, 0, 0]], 0.014, 0.02); g.bar([[-0.04, 0.0, 0], [0, 0.05, 0], [0.04, 0, 0]], 0.008, 0.01); both(s => { g.mat('move').bar([[s * 0.205, 0, 0.082], [s * 0.205, 0, -0.082]], 0.0135, 0); g.mat('grip').bar([[s * 0.205, 0, 0.07], [s * 0.205, 0, -0.07]], 0.0172, 0); }); }
   },
   at(s) {
-    const y = lerp(wide ? 1.672 : 1.69, wide ? 1.145 : 1.12, s), z = lerp(0.20, 0.175, s), x = wide ? 0.435 : 0.205, yy = wide ? y - 0.035 : y;
+    const top = wide ? 1.672 : 1.69, run = wide ? 0.575 : 0.595, y = top - run * s, z = lerp(0.20, 0.145, s), x = wide ? 0.435 : 0.205, yy = wide ? y - 0.035 : y;
     const bar = T(0, y, z), up = [0, y + 0.13, z];
-    return { pose: { root: { pos: this.root, pitch: lerp(-7, -15, s) }, spine: { flex: lerp(0, -8, s) }, neck: { flex: lerp(-12, 4, s) }, legs: { sole: [0.17, 0, 0.36], toe: [0.18, 0, 1], pole: [0.15, 0.7, 1] }, arms: { grip: [x, wide ? yy : y, z], thumb: wide ? norm([-1, 0.5, 0]) : [0, 0, -1], pole: wide ? [0.8, -0.75, -0.15] : [0.55, -0.8, 0.35], elev: lerp(9, -9, s), wrist: 0 } },
-      parts: [IDENT, bar, lift(0.52 * s), span(up, [0, 2.17, 0.245]), span([0, 0.12 + 13 * 0.036 + 0.1 + 0.52 * s, 0.92], [0, 2.15, 0.915])], flex: { biceps: s }, trace: [x, y, z] };
+    return { pose: { root: { pos: this.root, pitch: lerp(-6, -10, s) }, spine: { flex: lerp(0, -6, s) }, neck: { flex: lerp(-12, 2, s) }, legs: { sole: [0.17, 0, 0.36], toe: [0.18, 0, 1], pole: [0.15, 0.7, 1] }, arms: { grip: [x, wide ? yy : y, z], thumb: wide ? norm([-1, 0.5, 0]) : [0, 0, -1], pole: wide ? [0.8, -0.75, -0.15] : [0.55, -0.8, 0.35], elev: lerp(9, -9, s), wrist: 0 } },
+      parts: [IDENT, bar, lift(run * s), span(up, [0, 2.17, 0.245]), span([0, 0.12 + 13 * 0.036 + 0.1 + run * s, 0.92], [0, 2.15, 0.915])], flex: { biceps: s }, trace: [x, y, z] };
   }
 });
 def('pulldown_neutral', pulldown(false));
 def('pulldown_wide', pulldown(true));
 
 def('reverse_pec', {
-  cam: { yaw: 150, pitch: 14 }, hi: { rearDelt: 1, midBack: .65, traps: .35 },
+  cam: { yaw: 150, pitch: 14 }, hi: { rearDelt: 1, midBack: .36 },
   root: [0, 0.585, 0], pitch: 4, o: { px: 0.20, pz: 0.105, py: 1.70, r: 0.595, y: 1.03 },
   build(g) {
     feet(g, 0.24, -0.30, 0.98); seat(g, 0.48, 0.0, 0.32, 0.34); const R = rotX(this.pitch * RAD), at = (y, z) => add(this.root, dir(R, [0, y, z]));
@@ -212,7 +212,7 @@ def('reverse_pec', {
 });
 
 def('preacher', {
-  cam: { yaw: 58, pitch: 11 }, hi: { biceps: 1, forearm: .35 },
+  cam: { yaw: 58, pitch: 11 }, hi: { biceps: 1 },
   root: [0, 0.575, 0], pitch: 10,
   build(g) {
     feet(g, 0.24, -0.26, 0.98); seat(g, 0.47, 0.0, 0.32, 0.34);
@@ -234,25 +234,25 @@ def('preacher', {
 });
 
 def('seated_row', {
-  cam: { yaw: 112, pitch: 9 }, hi: { midBack: 1, lats: .85, biceps: .5, rearDelt: .4, traps: .3 },
+  cam: { yaw: 112, pitch: 9 }, hi: { midBack: 1, lats: 1, biceps: .36, rearDelt: .36 },
   root: [0, 0.545, 0],
   build(g) {
     g.part(0).mat('pad').box([0, 0.405, 0.03], [0.30, 0.07, 0.62], 0.026); g.mat('frame').beam([0, 0.34, -0.26], [0, 0.34, 1.20], 0.08, 0.07); both(s => { g.beam([s * 0.20, 0.03, -0.20], [0, 0.33, -0.20], 0.05, 0.05); }); g.beam([-0.24, 0.03, -0.20], [0.24, 0.03, -0.20], 0.07, 0.05); g.beam([-0.24, 0.03, 0.98], [0.24, 0.03, 0.98], 0.07, 0.05); g.beam([0, 0.05, 1.0], [0, 0.36, 1.0], 0.07, 0.07, 0.01, [0, 0, 1]);
     const R = rotX(18 * RAD); g.mat('frame').tube([-0.24, 0.40, 0.985], [0.24, 0.40, 0.985], 0.018); both(s => { g.mat('grip').box([s * 0.145, 0.425, 0.945], [0.13, 0.30, 0.022], 0.006, R); });
-    tower(g, 1.34, { liftPart: 1, h: 1.72 }); g.part(0).mat('dark').box([0, 0.80, 1.27], [0.07, 0.12, 0.05], 0.01); g.wheel([0, 0.80, 1.215], [1, 0, 0], 0.05); g.cable(2);
+    tower(g, 1.34, { liftPart: 1, h: 1.40 }); g.part(0).mat('dark').box([0, 0.80, 1.27], [0.07, 0.12, 0.05], 0.01); g.wheel([0, 0.80, 1.215], [1, 0, 0], 0.05); g.cable(2);
     g.part(3).mat('steel'); g.bar([[0, 0, 0.17], [0, 0, 0.12]], 0.007, 0, 10); both(s => g.bar([[0, 0, 0.12], [s * 0.052, 0.075, 0.0], [s * 0.052, -0.075, 0.0], [0, 0, 0.12]], 0.008, 0.02, 10)); g.mat('grip'); both(s => g.tube([s * 0.052, 0.062, 0], [s * 0.052, -0.062, 0], 0.0168)); g.cable(4);
   },
   at(s) {
     const q = [0.052, lerp(0.93, 0.80, s), lerp(0.785, 0.215, s)], P = [0, 0.80, 1.165], M = aim([0, q[1], q[2]], P);
     return { pose: { root: { pos: this.root, pitch: lerp(9, -7, s) }, spine: { flex: lerp(9, -7, s) }, neck: { flex: lerp(-12, 6, s) }, legs: { sole: [0.145, 0.375, 0.92], toe: [0.08, 1, 0.33], up: [0, 0.31, -0.95], pole: [0.25, 1, 0.1] }, arms: { grip: q, thumb: [0, 1, 0.08], pole: [0.28, -0.7, -1], prot: lerp(16, -14, s) } },
-      parts: [IDENT, lift(0.40 * s), span(pt(M, [0, 0, 0.17]), P), M, span([0, 0.12 + 13 * 0.036 + 0.1 + 0.40 * s, 1.34], [0, 1.67, 1.34])], flex: { biceps: s }, trace: q };
+      parts: [IDENT, lift(0.40 * s), span(pt(M, [0, 0, 0.17]), P), M, span([0, 0.12 + 13 * 0.036 + 0.1 + 0.40 * s, 1.34], [0, 1.35, 1.34])], flex: { biceps: s }, trace: q };
   }
 });
 
 export const dumbbell = g => { g.mat('steel').tube([-0.075, 0, 0], [0.075, 0, 0], 0.0145); g.mat('plate'); for (const s of [-1, 1]) { g.lathe([[0, 0], [0.050, 0], [0.056, 0.006], [0.056, 0.078], [0.050, 0.084], [0, 0.084]], [s * 0.066, 0, 0], [s, 0, 0], 6 * 4); g.mat('steel').lathe([[0, 0], [0.024, 0], [0.024, 0.003], [0, 0.003]], [s * 0.150, 0, 0], [s, 0, 0], 18); g.mat('plate'); } };
 export const gripFrame = (W, S) => { const H = W[B['hand' + S]]; const o = W['grip' + S]; return [H[0], H[1], H[2], o[0], H[4], H[5], H[6], o[1], H[8], H[9], H[10], o[2]]; };
 def('incline_curl', {
-  cam: { yaw: 48, pitch: 9 }, hi: { biceps: 1, forearm: .35 },
+  cam: { yaw: 48, pitch: 9 }, hi: { biceps: 1 },
   root: [0, 0.545, 0.05], pitch: -36,
   build(g) {
     const at = back(g, this.root, this.pitch, { h: 0.80, lo: 0.06, w: 0.27 }); const R = rotX(-10 * RAD);
@@ -267,7 +267,7 @@ def('incline_curl', {
 
 /* ================================================= LEGS */
 def('hack_squat', {
-  cam: { yaw: 66, pitch: 9 }, hi: { quads: 1, glutes: .6, adductors: .4 },
+  cam: { yaw: 66, pitch: 9 }, hi: { quads: 1, glutes: .36 },
   a: 36, tilt: 30, foot: [0.17, 0.30, 0.47],
   r() { return [0, Math.cos(this.a * RAD), -Math.sin(this.a * RAD)]; },
   hip(s) { const r = this.r(); return add([0, 0.917, -0.262], mul(r, -0.40 * (1 - s))); },
@@ -310,7 +310,7 @@ def('leg_extension', {
   }
 });
 def('leg_curl', {
-  cam: { yaw: 82, pitch: 2 }, hi: { hams: 1, calves: .35 }, ...legSeat,
+  cam: { yaw: 82, pitch: 2 }, hi: { hams: 1 }, ...legSeat,
   pose(b) { return { root: { pos: this.root, pitch: this.pitch }, neck: { flex: 8 }, legs: { dir: [0.045, 0.0, 1], bend: b, pole: [0.02, 1, 0], point: -6 }, arms: { grip: [0.275, 0.712, 0.10], thumb: [0, 0.1, 1], pole: [0.5, -0.3, -1] } }; },
   build(g) {
     legStation(g, this); const W = solve(this.pose(60)), K = this.K = W.kneePosL;
@@ -326,7 +326,7 @@ def('leg_curl', {
 });
 
 def('leg_press', {
-  cam: { yaw: 68, pitch: 10 }, hi: { quads: 1, glutes: .65, adductors: .4 },
+  cam: { yaw: 68, pitch: 10 }, hi: { quads: 1, glutes: .36 },
   root: [0, 0.445, -0.10], pitch: -56, a: 45,
   r() { return [0, Math.sin(this.a * RAD), Math.cos(this.a * RAD)]; },
   build(g) {
@@ -347,7 +347,7 @@ def('leg_press', {
 });
 
 def('hip_thrust', {
-  cam: { yaw: 74, pitch: 12 }, hi: { glutes: 1, hams: .5, quads: .3 },
+  cam: { yaw: 74, pitch: 12 }, hi: { glutes: 1, hams: .36 },
   Q: [0, 0.475, -0.44], piv: [0, 0.90, 0.80], // here the pad stays on the hips from bottom to top
   body(s) { const p = lerp(-56, -91, s), R = rotX(p * RAD), c = [0, 0.345, -0.118]; return { p, R, root: sub(this.Q, dir(R, c)) }; },
   build(g) {
@@ -368,7 +368,7 @@ def('hip_thrust', {
 });
 
 def('back_extension', { closed: true,
-  cam: { yaw: 70, pitch: 8 }, hi: { lowerBack: 1, glutes: .7, hams: .6 },
+  cam: { yaw: 70, pitch: 8 }, hi: { lowerBack: 1, glutes: .36, hams: .36 },
   H: [0, 0.93, 0.14], a: 45,
   build(g) {
     const u = [0, -Math.sin(this.a * RAD), -Math.cos(this.a * RAD)], f = [0, u[2], -u[1]], R = rotX(this.a * RAD), on = (k, d) => add(add(this.H, mul(u, k)), mul(f, d));
@@ -380,7 +380,10 @@ def('back_extension', { closed: true,
   },
   at(s) {
     const p = lerp(118, 45, s), R = rotX(p * RAD), root = sub(this.H, dir(R, [0, -0.02, 0]));
-    return { pose: { root: { pos: root, pitch: p }, spine: { flex: lerp(20, -2, s) }, neck: { flex: lerp(8, -4, s) }, legs: { dir: [0.03, -Math.sin(this.a * RAD), -Math.cos(this.a * RAD)], bend: 3, pole: [0, -0.7, 0.7], point: 0 }, arms: { up: [0.34, -0.80, 0.52], bend: 128, fold: [-1, 0.55, 0.45], thumb: [0.1, 1, 0.3], prot: 10, noAuto: true } },
+    const pose = { root: { pos: root, pitch: p }, spine: { flex: lerp(20, -2, s) }, neck: { flex: lerp(8, -4, s) }, legs: { dir: [0.03, -Math.sin(this.a * RAD), -Math.cos(this.a * RAD)], bend: 3, pole: [0, -0.7, 0.7], point: 0 } };
+    // arms crossed, each fist resting on the other side of the chest
+    const C = solve(pose)[B.chest], cross_ = (x, y, z) => ({ grip: pt(C, [x, y, z]), gripAbs: true, thumb: dir(C, [0, 1, 0.12]), pole: [0.55, -1, 0.35], prot: 14, noAuto: true, wrist: 6 }); pose.armL = cross_(-0.088, 0.078, 0.150); pose.armR = cross_(0.088, 0.050, 0.118);
+    return { pose,
       parts: [IDENT], flex: { hams: s * .5 }, trace: add(root, dir(R, [0, 0.55, 0.05])) };
   }
 });
@@ -404,7 +407,7 @@ def('calf_standing', {
 });
 
 def('ab_machine', {
-  cam: { yaw: 60, pitch: 10 }, hi: { abs: 1, obliques: .5 },
+  cam: { yaw: 60, pitch: 10 }, hi: { abs: 1 },
   root: [0, 0.605, 0], P: [0, 0.80, -0.03],
   build(g) {
     feet(g, 0.27, -0.66, 0.62); seat(g, 0.50, 0.06, 0.36, 0.38); g.mat('frame').beam([-0.27, 0.05, -0.32], [0.27, 0.05, -0.32], 0.08, 0.05); g.beam([-0.27, 0.05, 0.06], [0.27, 0.05, 0.06], 0.07, 0.05); g.beam([0, 0.05, -0.32], [0, 0.86, -0.32], 0.08, 0.10, 0.012, [0, 0, 1]); g.beam([0, 0.80, -0.32], [0, 0.80, -0.20], 0.10, 0.08);

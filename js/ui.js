@@ -6,8 +6,11 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 export const ic = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 export const num = (x, c = '') => `<span class="n ${c}">${x}</span>`;
 export const nf = x => { const r = Math.round(x * 10) / 10; return r >= 1000 ? r.toLocaleString('en-US') : String(r); };
+// Weights keep their quarters: 6.25 stays 6.25.
+export const wt = x => { const r = Math.round(x * 100) / 100; return r >= 1000 ? r.toLocaleString('en-US') : String(r); };
 // Arabic counting: one, two, 3-10, 11+
 export const cnt = (n, w) => n === 1 ? w[0] : n === 2 ? w[1] : `${num(n)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
+export const many = (n, w) => n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]; // the word beside a large number
 export const W = { set: ['جولة وحدة', 'جولتين', 'جولات', 'جولة'], ses: ['حصة وحدة', 'حصتين', 'حصص', 'حصة'], min: ['دقيقة', 'دقيقتين', 'دقايق', 'دقيقة'], ex: ['تمرين واحد', 'تمرينين', 'تمارين', 'تمرين'], rep: ['عدّة', 'عدّتين', 'عدّات', 'عدّة'], day: ['يوم', 'يومين', 'أيام', 'يوم'] };
 export const digits = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/[٫,،]/g, '.').replace(/[^\d.]/g, '');
 export const today = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

@@ -1,12 +1,14 @@
 // The athlete: a skeleton, a set of soft muscle shapes, and the skin mesh built from them.
 // Units are metres, Y is up, the athlete faces +Z, his left side is +X.
-import { add, sub, mul, mad, dot, cross, len, norm, lerp, mix, clamp, smooth, RAD, orth, frame, IDENT, mm, inv, pt, dir, org, col, T, rotX, rotY, rotZ, rotAxis, euler, chain, swing } from './math3.js';
+import { add, sub, mul, mad, dot, cross, len, norm, lerp, mix, clamp, smooth, RAD, orth, frame, IDENT, mm, inv, pt, dir, org, col, T, rotX, rotY, rotZ, rotAxis, euler, chain, swing, dual } from './math3.js';
 
 export const BONES = ['pelvis', 'spine1', 'spine2', 'chest', 'neck', 'head',
-  'clavL', 'deltL', 'upperL', 'elbowL', 'foreL', 'wristL', 'handL',
-  'clavR', 'deltR', 'upperR', 'elbowR', 'foreR', 'wristR', 'handR',
+  'clavL', 'deltL', 'swingL', 'upperL', 'elbowL', 'foreL', 'wristL', 'handL',
+  'clavR', 'deltR', 'swingR', 'upperR', 'elbowR', 'foreR', 'wristR', 'handR',
   'hipL', 'thighL', 'kneeL', 'shinL', 'footL', 'toeL',
-  'hipR', 'thighR', 'kneeR', 'shinR', 'footR', 'toeR'];
+  'hipR', 'thighR', 'kneeR', 'shinR', 'footR', 'toeR',
+  // swing: the upper arm without its twist, for the skin near the shoulder. The rest are strands that span a joint.
+  ...['lat', 'tie', 'rear'].flatMap(n => [n + 'L', n + 'R'])];
 export const B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 
 // Muscle ids used for highlighting.
@@ -24,7 +26,7 @@ const side = (v, s) => [v[0] * s, v[1], v[2]];
 
 // Build all bone matrices from a pose description.
 export function solve(p) {
-  const W = new Array(32);
+  const W = new Array(BONES.length);
   const root = p.root || {};
   let pel = chain(T(...(root.pos || J.pelvis)), rotY((root.yaw || 0) * RAD), rotX((root.pitch || 0) * RAD), rotZ((root.roll || 0) * RAD));
   W[B.pelvis] = pel;
@@ -42,10 +44,21 @@ export function solve(p) {
     const S = s > 0 ? 'L' : 'R';
     arm(W, p, s, S);
     leg(W, p, s, S);
+    for (const n in STRANDS) strand(W, n + S, STRANDS[n], s, S);
   }
   return W;
 }
 
+// Chest, back and rear shoulder tie into the upper arm. Each tie is a strand that stretches and thins as the arm goes up.
+const chestAt = v => sub(v, J.chest), bladeAt = v => sub(v, J.clav);
+const STRANDS = {
+  lat: { from: ['clav', bladeAt([0.126, 1.322, -0.060])], down: 0.088, off: 0.012, r: 0.026 }, tie: { from: ['chest', chestAt([0.110, 1.356, 0.050])], down: 0.070, off: 0.014, r: 0.024 }, rear: { from: ['clav', bladeAt([0.104, 1.404, -0.060])], down: 0.050, off: 0.006, r: 0.032 }
+};
+function strand(W, name, q, s, S) {
+  const a = pt(W[B[q.from[0] + S] ?? B[q.from[0]]], side(q.from[1], s)), sh = W['shoulderPos' + S], u = norm(sub(W['elbowPos' + S], sh)), c = mad(sh, u, q.down), b = mad(c, orth(sub(a, c), u), q.off);
+  const d = sub(b, a), l = Math.max(len(d), 1e-3), y = mul(d, 1 / l), F = W[B.chest], z = orth(Math.abs(dot(col(F, 2), y)) > .95 ? col(F, 0) : col(F, 2), y);
+  W[B[name]] = frame(cross(y, z), y, z, mix(a, b, 0.5)); W['span' + name] = l;
+}
 function arm(W, p, s, S) {
   const a = Object.assign({}, p.arms, p['arm' + S]);
   const chest = W[B.chest];
@@ -77,10 +90,11 @@ function arm(W, p, s, S) {
   const ye = norm(add(yu, yf)), ze = cross(xu, ye);
   W[B['elbow' + S]] = frame(xu, ye, ze, E);
   // Shoulder cap follows the arm half of the way so it never collapses.
-  const ry = norm([-0.643 * s, 0.766, 0]), rz = [0, 0, 1], restF = frame(cross(ry, rz), ry, rz, [0, 0, 0]);
-  const now = mm(inv(clav), W[B['upper' + S]]);
-  const dw = mm(clav, mm(partTurn(mm(now, inv(restF)), 0.5), restF)), o = sh;
-  W[B['delt' + S]] = [dw[0], dw[1], dw[2], o[0], dw[4], dw[5], dw[6], o[1], dw[8], dw[9], dw[10], o[2]];
+  const ry = norm([-0.643 * s, 0.766, 0]), rz = [0, 0, 1], restF = frame(cross(ry, rz), ry, rz, [0, 0, 0]), to = dir(inv(clav), u);
+  // With the arm down the twist stays below the shoulder; the higher it goes, the more the shoulder turns with it.
+  const turned = (f, tw) => { const d = chain(clav, swing(mul(ry, -1), to, f), restF, rotY(tw)); return [d[0], d[1], d[2], sh[0], d[4], d[5], d[6], sh[1], d[8], d[9], d[10], sh[2]]; }, G = turned(1, 0);
+  let tw = Math.atan2(-dot(xu, col(G, 2)), dot(xu, col(G, 0))) * s; if (tw < -2.1) tw += 2 * Math.PI; tw *= s * smooth((Math.acos(clamp(-to[1], -1, 1)) / RAD - 65) / 60);
+  W[B['delt' + S]] = turned(0.5, tw * 0.5); W[B['swing' + S]] = turned(1, tw);
   // Hand and the turned end of the forearm.
   const hx = mul(handX, 1);
   const H = handFrame(a, s, hx, fr);
@@ -89,13 +103,6 @@ function arm(W, p, s, S) {
   W[B['wrist' + S]] = frame(wx, yf, wz, E);
   W['grip' + S] = add(Wr, add(mul(H.y, GRIP[1]), mul(H.z, GRIP[2])));
   W['elbowPos' + S] = E; W['shoulderPos' + S] = sh; W['wristPos' + S] = Wr;
-}
-// A fraction of a rotation, about its own axis.
-function partTurn(R, f) {
-  const c = clamp((R[0] + R[5] + R[10] - 1) / 2, -1, 1), a = Math.acos(c);
-  let k = [R[9] - R[6], R[2] - R[8], R[4] - R[1]];
-  if (len(k) < 1e-4) return a < 1 ? IDENT.slice() : rotAxis([Math.sqrt(Math.max(0, (R[0] + 1) / 2)), Math.sqrt(Math.max(0, (R[5] + 1) / 2)), Math.sqrt(Math.max(0, (R[10] + 1) / 2))], a * f);
-  return rotAxis(k, a * f);
 }
 const armPole = (a, s, toW) => { const q = a.pole || [0.3, -0.6, -0.7]; const v = [q[0] * s, q[1], q[2]]; return norm(a.poleWorld ? v : toW(v)); };
 
@@ -185,7 +192,7 @@ function leg(W, p, s, S) {
   const yk = norm(add(y, ys));
   W[B['knee' + S]] = frame(x, yk, cross(x, yk), K);
   // hip helper: half-way between the pelvis and the thigh
-  const uP = dir(inv(pel), u), sw = swing([0, -1, 0], uP, 0.5), hm = mm(pel, sw);
+  const uP = dir(inv(pel), u); W['bend' + S] = smooth(Math.atan2(uP[2], -uP[1]) / RAD / 95); const sw = swing([0, -1, 0], uP, 0.5), hm = mm(pel, sw);
   W[B['hip' + S]] = [hm[0], hm[1], hm[2], H[0], hm[4], hm[5], hm[6], H[1], hm[8], hm[9], hm[10], H[2]];
   if (!fz) { // free foot: angle against the shin, 0 = right angle, + = pointed
     const a = (l.point ?? 10) * RAD;
@@ -209,13 +216,18 @@ export const R0 = solve(REST);
 const R0i = BONES.map((_, i) => inv(R0[i]));
 
 /* ------------------------------------------------------------------ shapes */
-// Body regions, as bits. A skin vertex only blends with shapes its region can see, so an arm
-// hanging beside the trunk stays an arm, while the armpit still blends smoothly.
+// Body regions, as bits: which parts of the skin a shape can reach. An arm hanging beside the trunk stays an
+// arm, while the armpit blends smoothly: from trunk to limb a shape fades in or out over a few centimetres.
 const T_ = 1, AL = 2, AR = 4, LL = 8, LR = 16, TL = 32, TR = 64, SL = 128, SR = 256;
 const P = [];
 function put(bone, muscle, c, r, rot, vis, region, opt) {
   const R = euler(...(rot || [0, 0, 0]));
-  P.push({ bone: B[bone], muscle, c, r, R, vis, region, opt: opt || 0 });
+  // limb: 0 trunk, 1 left arm, 2 right arm, 3 left leg, 4 right leg. zone: how far along the way from trunk (0) to
+  // limb (1) the shape is seen: up to there for a trunk shape [arms, legs], from there on for a limb shape.
+  // A limb shape also says which side of the elbow or knee it belongs to: -1 above, 1 below, 0 the joint itself.
+  const limb = [T_, AL, AR, LL, LR].indexOf(region), tr = vis & T_, zone = limb === 0 ? [vis & (SL | SR) ? .62 : .26, vis & (LL | LR) ? .62 : .26] : [tr ? -.2 : limb > 2 ? .55 : vis & (SL | SR) ? .30 : .88, /^(upper|thigh)/.test(bone) ? -1 : /^(fore|wrist|shin)/.test(bone) ? 1 : 0];
+  const span = bone.slice(0, -1) in STRANDS ? bone : null;
+  P.push({ span, bone: B[bone], muscle, c, r, R, vis, region, limb, zone, opt: opt || 0 });
 }
 const mirrorBits = v => (v & (T_)) | (v & AL ? AR : 0) | (v & LL ? LR : 0) | (v & TL ? TR : 0) | (v & SL ? SR : 0);
 // Shape on a trunk bone, given in rest-pose world position; mirrored when x is not 0.
@@ -266,7 +278,13 @@ trunk('spine1', M.obliques, [0.100, 1.085, 0.018], [0.036, 0.088, 0.054], [0, 0,
 trunk('pelvis', 0, [0, 0.955, -0.004], [0.140, 0.092, 0.086], null, D);
 trunk('pelvis', 0, [0, 0.888, 0.012], [0.050, 0.050, 0.054], null, D);
 trunk('hip*', M.glutes, [0.080, 0.902, -0.064], [0.077, 0.090, 0.068], [0, 10, 0], D);
+// sitting or squatting, the seat flattens and draws in instead of hanging below the thigh
+for (const q of P) if (q.muscle === M.glutes && q.bone === B['hip' + (q.c[0] < 0 ? 'L' : 'R')]) q.bent = { c: add(q.c, [0, 0.025, 0.025]), r: [0.078, 0.072, 0.060] };
 trunk('pelvis', M.glutes, [0.106, 0.952, -0.030], [0.049, 0.056, 0.058], null, D);
+// Shorts are cloth: at the back they hang straight across the middle, and from the seat down to the thigh.
+trunk('pelvis', 0, [0, 0.892, -0.070], [0.066, 0.092, 0.048], null, D);
+trunk('hip*', M.hams, [0.080, 0.802, -0.052], [0.060, 0.104, 0.045], [-11, 0, 0], D);
+for (const q of P) if (!q.muscle && q.r[2] === 0.048) q.bent = { c: add(q.c, [0, 0.014, 0.018]), r: [0.068, 0.078, 0.052] }; else if (q.muscle === M.hams && q.r[2] === 0.045) q.bent = { c: add(q.c, [0, 0.075, 0.040]), r: [0.045, 0.050, 0.040] };
 // Neck and head
 trunk('neck', 0, [0, 1.535, -0.008], [0.051, 0.085, 0.053], null, T_);
 trunk('neck', M.traps, [0.032, 1.525, -0.034], [0.032, 0.062, 0.025], [0, 0, -16], T_);
@@ -278,6 +296,7 @@ trunk('head', 0, [0, 1.676, 0.079], [0.013, 0.032, 0.012], [-10, 0, 0], T_);
 trunk('head', 0, [0.074, 1.678, -0.006], [0.010, 0.029, 0.018], [0, 20, 0], T_);
 trunk('head', 0, [0.042, 1.630, 0.014], [0.026, 0.028, 0.042], null, T_);
 // Arms
+for (const [k, m] of [['lat', M.lats], ['tie', M.chest], ['rear', M.rearDelt]]) limb(k, m, [0, 0, 0], [STRANDS[k].r, R0['span' + k + 'L'] / 2 + .012, STRANDS[k].r], null, DELT, AL);
 limb('delt', M.sideDelt, [0.000, -0.012, 0], [0.047, 0.046, 0.047], null, DELT, AL);
 limb('delt', M.sideDelt, [0.024, -0.030, 0.000], [0.036, 0.054, 0.046], null, DELT, AL);
 limb('delt', M.frontDelt, [-0.002, -0.030, 0.030], [0.034, 0.056, 0.029], [6, 0, 0], DELT, AL);
@@ -295,7 +314,7 @@ limb('elbow', 0, [0, 0, -0.004], [0.035, 0.036, 0.034], null, AL, AL);
 limb('fore', M.forearm, [0.018, -0.070, 0.008], [0.030, 0.086, 0.029], [0, 0, 5], AL, AL);
 limb('fore', M.forearm, [-0.014, -0.076, 0.004], [0.029, 0.086, 0.030], [0, 0, -5], AL, AL);
 limb('wrist', 0, [0, -0.165, 0], [0.025, 0.092, 0.020], null, AL, AL);
-limb('wrist', 0, [0, -0.246, 0], [0.025, 0.034, 0.018], null, AL, AL);
+limb('wrist', 0, [0, -0.240, 0], [0.0228, 0.047, 0.0168], null, AL, AL);
 // Legs
 limb('thigh', 0, [0, -0.160, 0], [0.067, 0.200, 0.067], null, D, LL);
 limb('thigh', M.quads, [0.002, -0.185, 0.044], [0.041, 0.165, 0.036], null, D, LL, 3);
@@ -306,6 +325,7 @@ limb('thigh', M.hams, [0.025, -0.225, -0.041], [0.032, 0.158, 0.033], null, D, L
 limb('thigh', M.hams, [-0.023, -0.225, -0.041], [0.032, 0.158, 0.033], null, D, LL, 4);
 limb('thigh', M.adductors, [-0.036, -0.095, -0.004], [0.034, 0.110, 0.050], null, D, LL);
 limb('knee', 0, [0, 0, 0.000], [0.046, 0.052, 0.047], null, LL, LL);
+limb('knee', 0, [0, 0.004, -0.036], [0.042, 0.050, 0.040], null, LL, LL);
 limb('knee', 0, [0, 0.002, 0.036], [0.027, 0.034, 0.015], null, LL, LL);
 limb('shin', 0, [0, -0.170, 0.004], [0.035, 0.190, 0.037], null, LL, LL);
 limb('shin', M.calves, [-0.022, -0.122, -0.032], [0.033, 0.104, 0.034], [2, 0, 3], LL, LL, 5);
@@ -326,6 +346,20 @@ export function primRows(q, sx = 1, sy = 1) {
     o.push(a, b, d, -(a * c[0] + b * c[1] + d * c[2]));
   }
   return o;
+}
+// How far each bone has turned and moved from the rest pose. Neighbouring bones agree on which way round they turned,
+// so an arm that goes right over the head takes its skin the same way.
+const PARENT = (() => { const line = { spine1: 'pelvis', spine2: 'spine1', chest: 'spine2', neck: 'chest', head: 'neck', clav: 'chest', hip: 'pelvis', delt: 'clav', swing: 'delt', upper: 'swing', elbow: 'upper', fore: 'elbow', wrist: 'fore', hand: 'wrist', thigh: 'hip', knee: 'thigh', shin: 'knee', foot: 'shin', toe: 'foot' };
+  return BONES.map(n => { const S = /[LR]$/.test(n) ? n.slice(-1) : '', up = line[S ? n.slice(0, -1) : n]; return up ? B[up + S] ?? B[up] : -1; }); })();
+export function boneTurns(W) {
+  const o = []; for (let b = 0; b < BONES.length; b++) { const q = dual(mm(W[b], R0i[b])), a = o[PARENT[b]]; if (a && q[0] * a[0] + q[1] * a[1] + q[2] * a[2] + q[3] * a[3] < 0) for (let k = 0; k < 8; k++) q[k] = -q[k]; o.push(q); } return o;
+}
+// Rows of every shape in a pose: working muscles swell, strands stretch. Shapes that never change are given only once.
+const SWELL = { 1: 'biceps', 2: 'triceps', 3: 'quads', 4: 'hams', 5: 'calves' };
+export function poseRows(q, W, flex) {
+  if (q.span) { const l = W['span' + q.span], q0 = l / R0['span' + q.span], k = q0 < 1 ? Math.max(.25, q0) : Math.max(.72, 1 / Math.sqrt(q0)); return primRows({ ...q, r: [q.r[0] * k, l / 2 + .012, q.r[2] * k] }); }
+  if (q.bent) { const f = q.bone === B.hipL ? W.bendL : q.bone === B.hipR ? W.bendR : (W.bendL + W.bendR) / 2; return primRows({ ...q, c: mix(q.c, q.bent.c, f), r: mix(q.r, q.bent.r, f) }); }
+  const f = q.opt && flex ? flex[SWELL[q.opt]] || 0 : 0; return primRows(q, 1 + 0.2 * f, 1 - 0.1 * f);
 }
 const primW = P.map(q => { // rest-pose world space version, used while modelling
   const m = primRows(q), I = R0i[q.bone], o = [];
@@ -405,27 +439,62 @@ export function surfaceNets(f, lo, hi, h, relax = 4, keepQuads = false) {
 export function buildSkin(h = 0.0125) {
   return surfaceNets((x, y, z) => field(x, y, z), [-0.62, 0.07, -0.2], [0.62, 1.84, 0.2], h, 5);
 }
-// Bone weights, muscle labels and region for every skin vertex.
-export function bindSkin(pos) {
-  const n = pos.length / 3, bone = new Uint8Array(n * 4), wt = new Float32Array(n * 4), mus = new Float32Array(n * 4);
-  const acc = new Float32Array(32), ma = new Float32Array(20), rg = {};
-  for (let i = 0; i < n; i++) {
-    acc.fill(0); ma.fill(0); let best = 1e9, reg = T_;
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    for (let j = 0; j < P.length; j++) {
-      const d = near(primW[j], x, y, z), q = P[j];
-      acc[q.bone] += Math.exp(-d / 0.022); ma[q.muscle] += Math.exp(-d / 0.0045);
-      if (d < best) { best = d; reg = q.region; }
+// Which bones carry each point of the skin, which muscle it shows, how far it belongs to each limb, and which shapes it
+// can touch. Worked out on his left half and mirrored. half: how many points that is; twin: their mirrored points.
+const ALONG = { arm: mul(col(R0[B.elbowL], 1), -1), leg: mul(col(R0[B.kneeL], 1), -1) }, other = n => n.replace(/[LR]$/, m => m === 'L' ? 'R' : 'L');
+const BONE_TWIN = BONES.map(n => B[other(n)] ?? B[n]), LIMB_TWIN = [0, 2, 1, 4, 3];
+const PRIM_TWIN = P.map(q => { const b = BONE_TWIN[q.bone], mid = Math.abs(q.c[0]) < 1e-6 && b === q.bone; return mid ? P.indexOf(q) : P.findIndex(t => t.bone === b && t.muscle === q.muscle && Math.abs(t.c[0] + q.c[0]) < 1e-6 && Math.abs(t.c[1] - q.c[1]) < 1e-6 && Math.abs(t.c[2] - q.c[2]) < 1e-6 && Math.abs(t.r[1] - q.r[1]) < 1e-6 && Math.abs(t.r[2] - q.r[2]) < 1e-6); });
+export const REACH = 40; // the most shapes one point of the skin looks at
+// It comes in small pieces, so the page never stops answering while a slow phone works through it.
+export const bindSkin = skin => { const g = binding(skin); let r; do r = g.next(); while (!r.done); return r.value; };
+export function* binding({ pos, idx, half, twin }) {
+  const h = half, n = pos.length / 3, NB = BONES.length, NP = P.length, acc = new Float32Array(h * NB), lab = new Uint8Array(h * 2), mixed = new Float32Array(h * 2), ma = new Float32Array(20), near = new Uint8Array(h * NP), dist = new Float32Array(h * NP), from = new Uint32Array(h + 1); let zone = new Float32Array(h * 4), at = 0; // near, dist: the shapes within reach of each point, one point after another
+  const m = Float32Array.from(primW.flat()), share = P.map(q => { if (!q.span) return [q.bone, q.bone]; const S = q.span.slice(-1), k = STRANDS[q.span.slice(0, -1)]; return [B[k.from[0] + S] ?? B[k.from[0]], B['upper' + S]]; });
+  const ball = new Float32Array(NP * 5), FAR = .17; // round each shape a ball: a point outside it is out of reach
+  for (let j = 0; j < NP; j++) { const w = primW[j], c = [0, 0, 0], r = [0, 4, 8].map(o => { const q = 1 / (w[o] ** 2 + w[o + 1] ** 2 + w[o + 2] ** 2); for (let k = 0; k < 3; k++) c[k] -= w[o + 3] * w[o + k] * q; return Math.sqrt(q); }), lo = Math.min(...r), hi = Math.max(...r); ball.set([...c, ((FAR / lo + 1) * hi) ** 2, FAR / lo + 1], j * 5); }
+  const reach = (i0, i1) => { for (let i = i0; i < i1; i++) {
+    ma.fill(0); let best = 1e9, reg = 0; const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    for (let j = 0, o = 0, q = 0; j < NP; j++, o += 12, q += 5) {
+      const ex = x - ball[q], ey = y - ball[q + 1], ez = z - ball[q + 2]; if (ex * ex + ey * ey + ez * ez > ball[q + 3]) continue;
+      const a = m[o] * x + m[o + 1] * y + m[o + 2] * z + m[o + 3], b = m[o + 4] * x + m[o + 5] * y + m[o + 6] * z + m[o + 7], c = m[o + 8] * x + m[o + 9] * y + m[o + 10] * z + m[o + 11], k0 = Math.sqrt(a * a + b * b + c * c); if (k0 > ball[q + 4]) continue;
+      const u = m[o] * a + m[o + 4] * b + m[o + 8] * c, v = m[o + 1] * a + m[o + 5] * b + m[o + 9] * c, w = m[o + 2] * a + m[o + 6] * b + m[o + 10] * c, d = k0 * (k0 - 1) / (Math.sqrt(u * u + v * v + w * w) || 1e-5);
+      if (d <= FAR) { near[at] = j; dist[at++] = d; } if (d < best) { best = d; reg = P[j].limb; } if (d > .16) continue;
+      const e = Math.exp(-d / 0.022) * .5; acc[i * NB + share[j][0]] += e; acc[i * NB + share[j][1]] += e; if (d < .04) ma[P[j].muscle] += Math.exp(-d / 0.0045);
     }
-    if (reg === T_) for (const b of ['L', 'R']) { acc[B['upper' + b]] = 0; acc[B['delt' + b]] *= y > 1.45 ? 0.6 : 0.12; }
-    const o = [...acc.keys()].sort((a, b) => acc[b] - acc[a]).slice(0, 4); let s = 0; for (const b of o) s += acc[b];
-    o.forEach((b, k) => { bone[i * 4 + k] = b; wt[i * 4 + k] = acc[b] / s; });
-    const m = [...ma.keys()].sort((a, b) => ma[b] - ma[a]); const a = ma[m[0]], b = ma[m[1]];
-    mus[i * 4] = m[0]; mus[i * 4 + 1] = m[1]; mus[i * 4 + 2] = b / (a + b); if (reg === T_ && y > 1.2 && y < 1.5 && Math.abs(x) > 0.1) reg = x > 0 ? TL : TR;
-    if (reg === AL || reg === AR) { const s = x > 0 ? 1 : -1, d = Math.hypot(x - J.shoulder[0] * s, y - J.shoulder[1], z - J.shoulder[2]); if (d < 0.135) reg = x > 0 ? SL : SR; }
-    mus[i * 4 + 3] = reg;
-  }
-  return { bone, wt, mus };
+    from[i + 1] = at; if (reg > 0) zone[i * 4 + reg - 1] = 1;
+    let a = 0, b = -1; for (let k = 0; k < 20; k++) { if (ma[k] > ma[a]) { b = a; a = k; } else if (k !== a && (b < 0 || ma[k] > ma[b])) b = k; }
+    lab[i * 2] = a; lab[i * 2 + 1] = b; mixed[i * 2] = ma[b] / (ma[a] + ma[b]) || 0;
+    // place along the limb: 0 above the elbow or knee, 1 below it, so a closed joint folds cleanly over itself
+    if (reg > 0) { const Q = reg < 3 ? R0.elbowPosL : R0.kneePosL, u = reg < 3 ? ALONG.arm : ALONG.leg; mixed[i * 2 + 1] = clamp(.5 + ((x - Q[0]) * u[0] + (y - Q[1]) * u[1] + (z - Q[2]) * u[2]) / .11, 0, 1); }
+  } };
+  for (let i = 0; i < h; i += 256) { reach(i, Math.min(h, i + 256)); yield; }
+  // Neighbours along the skin. The belonging spreads over them, so nothing changes from one point to the next.
+  const deg = new Uint16Array(h), top = 16, nb = new Uint16Array(h * top), link = (a, b) => { for (let e = a * top, z = e + deg[a]; e < z; e++) if (nb[e] === b) return; if (deg[a] < top) nb[a * top + deg[a]++] = b; };
+  for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; if (a >= h || b >= h || c >= h) continue; link(a, b); link(b, a); link(b, c); link(c, b); link(c, a); link(a, c); }
+  const pass = (v, w, u) => { for (let i = 0; i < h; i++) { const k = deg[i], e0 = i * top; for (let c = 0; c < w; c++) { let s = 0; for (let e = e0; e < e0 + k; e++) s += v[nb[e] * w + c]; u[i * w + c] = v[i * w + c] * .4 + s / k * .6; } } return u; };
+  const even = (v, w, swap) => { for (let i = 0; i < h; i++) if (twin[i] === i) for (let c = 0; c < w; c++) if (swap[c] > c) { const x = (v[i * w + c] + v[i * w + swap[c]]) / 2; v[i * w + c] = v[i * w + swap[c]] = x; } }; // the middle line belongs to both sides
+  yield; for (let t = 0, u = new Float32Array(h * 4); t < 14; t++) { [zone, u] = [pass(zone, 4, u), zone]; if (t % 4 === 3) yield; } even(zone, 4, [1, 0, 3, 2]);
+  const st = (a, b, x) => smooth((x - a) / (b - a));
+  for (let i = 0; i < h; i++) { const y = pos[i * 3 + 1]; for (const [b, k] of [['L', 0], ['R', 1]]) { const a = zone[i * 4 + k], u = i * NB + B['upper' + b], f = st(.02, .17, (pos[i * 3] - J.shoulder[0]) * .643 - (y - J.shoulder[1]) * .766); acc[u] *= st(.12, .55, a); acc[i * NB + B['swing' + b]] = acc[u] * (1 - f); acc[u] *= f; acc[i * NB + B['delt' + b]] *= lerp(lerp(.12, .6, st(1.40, 1.47, y)), 1, st(.10, .55, a)); } let s = 0; for (let k = 0; k < NB; k++) s += acc[i * NB + k]; for (let k = 0; k < NB; k++) acc[i * NB + k] /= s; }
+  let A = acc; for (let t = 0, u = new Float32Array(h * NB); t < 3; t++) { [A, u] = [pass(A, NB, u), A]; yield; } even(A, NB, BONE_TWIN);
+  const bone = new Uint8Array(n * 4), wt = new Float32Array(n * 4), mus = new Float32Array(n * 4), zn = new Float32Array(n * 4), list = new Uint8Array(n * REACH).fill(255), pj = new Uint8Array(NP), pd = new Float32Array(NP), ss = t => smooth(t / .3);
+  const settle = (i0, i1) => { for (let i = i0; i < i1; i++) {
+    const t = twin[i]; let s = 0;
+    for (let k = 0; k < 4; k++) { let b = 0, v = -1; for (let j = 0; j < NB; j++) if (A[i * NB + j] > v) { v = A[i * NB + j]; b = j; } bone[t * 4 + k] = BONE_TWIN[b]; bone[i * 4 + k] = b; s += wt[i * 4 + k] = Math.max(0, v); A[i * NB + b] = -2; }
+    for (let k = 0; k < 4; k++) wt[t * 4 + k] = wt[i * 4 + k] /= s;
+    mus.set([lab[i * 2], lab[i * 2 + 1], mixed[i * 2], mixed[i * 2 + 1]], i * 4); mus.set([lab[i * 2], lab[i * 2 + 1], mixed[i * 2], mixed[i * 2 + 1]], t * 4);
+    const z0 = zone[i * 4], z1 = zone[i * 4 + 1], z2 = zone[i * 4 + 2], z3 = zone[i * 4 + 3], own = [0, z0 - z1, z1 - z0, z2 - z3, z3 - z2]; zn.set([z1, z0, z3, z2], t * 4); zn.set([z0, z1, z2, z3], i * 4);
+    let c = 0; for (let e = from[i]; e < from[i + 1]; e++) { const q = P[near[e]], far = q.limb === 0 ? ss(z0 + z1 - q.zone[0]) + ss(z2 + z3 - q.zone[1]) : ss(q.zone[0] - own[q.limb]) + (q.zone[1] ? smooth((.5 - mixed[i * 2 + 1]) * q.zone[1] / .15) : 0); if (far < .98) { pj[c] = near[e]; pd[c++] = dist[e] + far * .12; } }
+    while (c > REACH) { let w = 0; for (let k = 1; k < c; k++) if (pd[k] > pd[w]) w = k; c--; for (let k = w; k < c; k++) { pj[k] = pj[k + 1]; pd[k] = pd[k + 1]; } } // too many: the farthest go
+    for (let k = 0; k < c; k++) list[i * REACH + k] = pj[k];
+    if (t !== i) for (let k = 0; k < c; k++) { const v = PRIM_TWIN[pj[k]]; let e = t * REACH + k; for (; e > t * REACH && list[e - 1] > v; e--) list[e] = list[e - 1]; list[e] = v; }
+  } };
+  for (let i = 0; i < h; i += 512) { settle(i, Math.min(h, i + 512)); yield; }
+  // how strongly each point shows, for a set of muscles: softened a little, so a muscle has a clean outline
+  const WAIST = 1.012, trunk = new Set([M.lats, M.midBack, M.lowerBack, M.abs, M.obliques]); // what the shorts cover does not show through them
+  const at2 = (hi, i, k) => { const m = lab[i * 2 + k], y = pos[i * 3 + 1]; return y < WAIST && trunk.has(m) ? 0 : m === M.glutes ? hi[m] * smooth((.988 - y) / .03) * smooth((-.006 - pos[i * 3 + 2]) / .016) : hi[m]; }; // the waistband and the side stripe stay plain
+  const glow = (hi, one) => { const v = new Float32Array(h), o = new Float32Array(n); for (let i = 0; i < h; i++) v[i] = lerp(at2(hi, i, 0), at2(hi, i, 1), mixed[i * 2]); const u = pass(pass(v, 1, new Float32Array(h)), 1, v); for (let i = 0; i < h; i++) { if (pos[i * 3 + 1] < WAIST && trunk.has(lab[i * 2])) u[i] = Math.min(u[i], at2(hi, i, 1) * mixed[i * 2] * 2); o[twin[i]] = one > 0 ? 0 : u[i]; if (twin[i] !== i || one >= 0) o[i] = one < 0 ? 0 : u[i]; } return o; };
+  return { bone, wt, mus, zone: zn, list, glow };
 }
 
 /* ------------------------------------------------- hands and shoes (rigid) */
@@ -437,7 +506,7 @@ const ell = (p, c, r) => { const q = [(p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1]
 export function buildFist(h = 0.0052, grip = true) {
   const bones = [[0.0305, 0.98], [0.0100, 1.04], [-0.0105, 1.00], [-0.0300, 0.88]]; // four fingers: place across the hand, length
   const f = (x, y, z) => {
-    const p = [x, y, z], palm = [ell(p, [0, 0.002, 0], [0.0258, 0.034, 0.0200]), ell(p, [0.021, -0.036, 0.006], [0.020, 0.032, 0.0135]), ell(p, [-0.021, -0.042, 0.004], [0.0165, 0.034, 0.0130])], fing = [];
+    const p = [x, y, z], palm = [ell(p, [0, -0.016, 0.0005], [0.0252, 0.040, 0.0190]), ell(p, [0, 0.002, 0], [0.0232, 0.022, 0.0178]), ell(p, [0.021, -0.036, 0.006], [0.020, 0.032, 0.0135]), ell(p, [-0.021, -0.042, 0.004], [0.0165, 0.034, 0.0130])], fing = [];
     for (const [u, k] of bones) {
       const a = [u, -0.081 + Math.abs(u - 0.006) * 0.10, -0.0055];
       palm.push(cap(p, [u * 0.40, -0.012, -0.0025], a, 0.0125, 0.0122));
@@ -451,20 +520,43 @@ export function buildFist(h = 0.0052, grip = true) {
   };
   return surfaceNets(f, [-0.07, -0.145, -0.045], [0.075, 0.075, 0.085], h, 3);
 }
-export function buildShoe(h = 0.0072) {
-  const sole = p => { const a = [0.0, -0.036], b = [0.005, 0.120], q = [p[0], p[2]], ab = [b[0] - a[0], b[1] - a[1]], t = clamp(((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2), 0, 1); const r = lerp(0.034, 0.047, smooth(t)) - 0.006 * Math.sin(t * Math.PI); const d2 = Math.hypot(q[0] - a[0] - ab[0] * t, (q[1] - a[1] - ab[1] * t) * (t >= 1 ? 0.62 : 1)) - r; const dy = Math.abs(p[1] + 0.079) - 0.013; return Math.min(Math.max(d2, dy), 0) + Math.hypot(Math.max(d2, 0), Math.max(dy, 0)) - 0.003; };
-  const f = (x, y, z) => {
-    const p = [x, y, z];
-    const up = smin([ell(p, [0, -0.046, -0.026], [0.034, 0.046, 0.042]), ell(p, [0, -0.048, 0.050], [0.037, 0.042, 0.090]), ell(p, [0.004, -0.062, 0.128], [0.043, 0.027, 0.066]), ell(p, [0, -0.004, -0.006], [0.036, 0.030, 0.043])], 0.008);
-    return smin([Math.max(up, -(y + 0.080)), sole(p)], 0.0022);
-  };
-  return surfaceNets(f, [-0.075, -0.11, -0.1], [0.075, 0.05, 0.215], h, 2);
+// A trainer, drawn as smooth curves from the edge of the sole up to the collar. Left foot; the ankle is at the origin.
+// Each row: a point on the edge of the sole [x, z], where on the collar it leads (degrees from the front), the collar's
+// height there, how high the side stands before it leans in, and how it arrives at the collar [out, down, forward].
+const LAST = [
+  [-0.004, 0.190, 0, 0.022, 0.034, 0, 0.040, 0.060], [0.020, 0.183, 12, 0.021, 0.034, 0.004, 0.040, 0.055], [0.0355, 0.164, 24, 0.018, 0.033, 0.008, 0.038, 0.044], [0.0445, 0.135, 38, 0.013, 0.031, 0.011, 0.036, 0.030], [0.0455, 0.104, 53, 0.008, 0.029, 0.011, 0.033, 0.016],
+  [0.0410, 0.065, 70, 0.004, 0.028, 0.009, 0.031, 0.006], [0.0362, 0.025, 88, 0.003, 0.028, 0.006, 0.030, 0], [0.0342, -0.015, 108, 0.006, 0.030, 0.004, 0.030, -0.002], [0.0315, -0.045, 132, 0.010, 0.031, 0.003, 0.030, -0.003], [0.0205, -0.066, 157, 0.0135, 0.032, 0.002, 0.030, -0.004],
+  [0, -0.0735, 180, 0.0150, 0.033, 0, 0.030, -0.005]
+];
+const INNER = [[-0.0215, -0.066], [-0.0318, -0.045], [-0.0322, -0.010], [-0.0302, 0.030], [-0.0322, 0.065], [-0.0395, 0.100], [-0.0435, 0.130], [-0.0418, 0.158], [-0.0290, 0.181]];
+export function buildShoe(around = 44) {
+  const K_ = LAST.concat(INNER.map(([x, z], i) => { const r = LAST[9 - i]; return [x, z, 360 - r[2], ...r.slice(3)]; })), n = K_.length; // the inner side is slimmer, the rest is shared
+  const row = u => { // a smooth closed curve through every column
+    const i = Math.floor(u), f = u - i, at = k => K_[((k % n) + n) % n], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], o = [];
+    for (let k = 0; k < b.length; k++) { let [p, q, r, t] = [a[k], b[k], c[k], d[k]]; if (k === 2) { const un = v => v - 360 * Math.round((v - q) / 360); p = un(p); r = un(r); t = un(t); } o.push(q + .5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - t + f * (3 * (q - r) + t - p)))); } return o; };
+  const pos = [], idx = [], mat = [], add_ = (rings, m, close) => { const o = pos.length / 3; for (const r of rings) for (const p of r) { pos.push(...p); mat.push(m); } const w = rings[0].length;
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < w; i++) { const a = o + j * w + i, b = o + j * w + (i + 1) % w; if (close || i < w - 1) idx.push(a, b, a + w, b, b + w, a + w); } return o; };
+  const us = Array.from({ length: around }, (_, i) => i / around * n), R = us.map(row), base = -0.067;
+  const col_ = r => { const a = r[2] * RAD, c = Math.cos(a); return [Math.sin(a) * 0.0342, r[3], -0.012 + c * (c > 0 ? 0.046 : 0.0395)]; };
+  const wall = (r, t) => { // from the sole (t 0) to the collar (t 1)
+    const c = col_(r), a = r[2] * RAD, sx = Math.sign(Math.sin(a)) || 0, P0 = [r[0] * .975, base, r[1] * .985], P1 = [r[0] * .99, base + r[4], r[1] * .99], P2 = [c[0] + sx * r[5], c[1] - r[6], c[2] + r[7]], q = 1 - t;
+    return [0, 1, 2].map(k => q * q * q * P0[k] + 3 * q * q * t * P1[k] + 3 * q * t * t * P2[k] + t * t * t * c[k]); };
+  const T_s = [0, .06, .14, .24, .35, .46, .57, .68, .78, .87, .94, 1];
+  const rings = T_s.map(t => R.map(r => { const p = wall(r, t), off = ((r[2] + 180) % 360 - 180) / 26, front = Math.exp(-off * off) * smooth((t - .45) / .3); return [p[0], p[1] + front * .0022, p[2]]; })); // the tongue stands a little proud
+  const rim = rings[rings.length - 1], turn = (k, y) => rim.map(p => [p[0] * k, p[1] + y, -0.012 + (p[2] + 0.012) * k]); rings.push(turn(.985, .0022), turn(.93, .0024), turn(.86, -.004), turn(.80, -.022)); add_(rings, 9, true);
+  const out = R.map((r, i) => { const a = R[(i + around - 1) % around], b = R[(i + 1) % around], d = [b[1] - a[1], -(b[0] - a[0])], l = Math.hypot(...d) || 1; return [-d[0] / l, -d[1] / l]; }), edge = (off, y, lift, heel) => R.map((r, i) => { const x = r[0] + out[i][0] * off, z = r[1] + out[i][1] * off; return [x, y + lift * smooth((z - 0.115) / 0.080) + heel * smooth((-0.040 - z) / 0.035), z]; });
+  const sole = [edge(-.007, -.0918, .0085, .003), edge(-.0022, -.0908, .0085, .0032), edge(.0016, -.0860, .0075, .002), edge(.0026, -.0790, .006, .001), edge(.0016, -.0715, .005, 0), edge(-.0002, -.0672, .004, 0), edge(-.0030, -.0655, .003, 0), edge(-.0080, -.0655, .003, 0)], o = add_(sole, 10, true), c0 = pos.length / 3;
+  for (const z of [-0.045, 0.02, 0.085, 0.145]) { pos.push(-0.0005, -.0920 + .0085 * smooth((z - 0.115) / 0.080), z); mat.push(10); } // underside: a fan around a middle line
+  const near_ = i => { const z = R[i][1]; return c0 + (z > .115 ? 3 : z > .0525 ? 2 : z > -.0125 ? 1 : 0); }; for (let i = 0; i < around; i++) { const a = o + i, b = o + (i + 1) % around, m = near_(i), k = near_((i + 1) % around); idx.push(b, a, m); if (m !== k) idx.push(b, m, k); }
+  const skinAt = (u, t) => { const p = wall(row(u), t), a = wall(row(u + .05), t), b = wall(row(u), t + .02), m = norm(cross(sub(a, p), sub(b, p))); return mad([p[0], p[1] + .0022 * smooth((t - .45) / .3), p[2]], m, .0016); };
+  for (const t of [.60, .70, .80, .89]) { const line = Array.from({ length: 9 }, (_, i) => skinAt((i / 8 - .5) * 3.0, t - .035 * Math.abs(i / 4 - 1))), tube = line.map((p, i) => { const d = norm(sub(line[Math.min(8, i + 1)], line[Math.max(0, i - 1)])), x = orth([0, 1, 0], d), y = cross(d, x); return Array.from({ length: 7 }, (_, k) => { const a = k / 7 * 2 * Math.PI; return add(p, add(mul(x, Math.cos(a) * .0016), mul(y, Math.sin(a) * .0024))); }); }); add_(tube, 10, true); }
+  const P3 = Float32Array.from(pos), I3 = Uint32Array.from(idx); return { pos: P3, idx: I3, nor: smoothNormals(P3, I3), mat };
 }
 export { GRIP, J };
 
 /* ---------------------------------------------------- unpack the baked mesh */
 const undelta = a => { const o = new Float32Array(a.length); const l = [0, 0, 0]; for (let i = 0; i < a.length; i++) { l[i % 3] += a[i]; o[i] = l[i % 3] * 1e-4; } return o; };
-function smoothNormals(pos, idx) {
+export function smoothNormals(pos, idx) {
   const n = new Float32Array(pos.length);
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
@@ -484,5 +576,5 @@ export function unpack(d) {
     idx.set(t, o); for (let j = 0; j < 6; j += 3) { idx[o + 6 + j] = map[t[j]]; idx[o + 7 + j] = map[t[j + 2]]; idx[o + 8 + j] = map[t[j + 1]]; } o += 12;
   }
   const rigid = m => { const pos = undelta(m.p), t = m.t, idx = new Uint32Array(t.length); let l = 0; for (let i = 0; i < t.length; i += 3) { const a = l + t[i]; idx[i] = a; idx[i + 1] = a + t[i + 1]; idx[i + 2] = a + t[i + 2]; l = a; } return { pos, idx, nor: smoothNormals(pos, idx) }; };
-  return { skin: { pos: P3, idx }, fist: rigid(d.fist), hand: rigid(d.hand || d.fist), shoe: rigid(d.shoe) };
+  return { skin: { pos: P3, idx, half: hn, twin: map }, fist: rigid(d.fist), hand: rigid(d.hand || d.fist), shoe: buildShoe() };
 }

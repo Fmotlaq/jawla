@@ -4,7 +4,9 @@ import { EX, PROGS, REST } from './data.js';
 export const e1rm = (w, r) => w * (1 + Math.min(r, 20) / 30);
 const HOUR = 36e5;
 export const dayOf = (p, key) => PROGS[p].days.find(d => d.key === key);
-export const planOf = (p, key, swap = {}) => dayOf(p, key).ex.map(e => ({ ...e, slot: e.id, id: swap[e.id] || e.id }));
+// A one-joint exercise that stands in for a heavy press is done with more reps and less weight.
+export const reps = (id, lo, hi) => EX[id].kind === 'i' && lo < 8 ? { lo: 10, hi: 15 } : { lo, hi };
+export const planOf = (p, key, swap = {}) => dayOf(p, key).ex.map(e => { const id = swap[e.id] || e.id; return { ...e, slot: e.id, id, ...reps(id, e.lo, e.hi) }; });
 
 // Which sessions of the current round are done, and which one is next.
 export function week(log, p, now = Date.now()) {
@@ -38,6 +40,10 @@ export function choices(plan) { const f = minutes(plan); return [f, ...[.76, .56
 // History of one exercise, oldest first: [{t, s:[[w,r]...]}]
 export const history = (log, id) => log.flatMap(s => s.x.filter(x => x.e === id && x.s.length).map(x => ({ t: s.t0, s: x.s })));
 export const best = sets => sets.reduce((a, [w, r]) => Math.max(a, e1rm(w, r)), 0);
+// What to follow in one exercise: the estimated best lift, or the most reps when he has only ever used his own body.
+export const gauge = h => h.every(k => k.s.every(([w]) => !w)) ? { reps: true, of: s => Math.max(0, ...s.map(q => q[1])) } : { reps: false, of: best };
+// The strongest set: the heavier estimate, and with no weight the longer one.
+export const topSet = sets => sets.reduce((a, q) => (e1rm(...q) - e1rm(...a) || q[1] - a[1]) > 0 ? q : a);
 
 // Double progression: fill the rep range first, then add load.
 export function suggest(log, id, sets, lo, hi, inc = EX[id].inc, now = Date.now()) {
@@ -50,10 +56,10 @@ export function suggest(log, id, sets, lo, hi, inc = EX[id].inc, now = Date.now(
   return { w, reps: Array.from({ length: sets }, (_, k) => Math.min(hi, Math.max(lo, (last[k] || last[last.length - 1])[1] + 1))), last };
 }
 // Has a lift stood still for three sessions in a row?
-export function stuck(log, id) { const h = history(log, id).slice(-4); if (h.length < 4) return false; const b = h.map(x => best(x.s)); return Math.max(b[1], b[2], b[3]) <= b[0] * 1.005; }
+export function stuck(log, id) { const h = history(log, id).slice(-4); if (h.length < 4) return false; const g = gauge(h), b = h.map(x => g.of(x.s)); return Math.max(b[1], b[2], b[3]) <= b[0] * 1.005; }
 export function volume(sessions) { const v = {}; for (const s of sessions) for (const x of s.x) { const m = EX[x.e]?.vol; if (m) for (const g in m) v[g] = (v[g] || 0) + m[g] * x.s.length; } return v; }
 export function planVolume(p) { const v = {}; for (const d of PROGS[p].days) for (const e of d.ex) for (const g in EX[e.id].vol) v[g] = (v[g] || 0) + EX[e.id].vol[g] * e.sets; return v; }
 export function records(log, session) { // lifts that beat every earlier session
-  const out = []; for (const x of session.x) { if (!x.s.length) continue; const h = history(log.filter(s => s.id !== session.id), x.e); if (!h.length) continue; const b = best(x.s), old = Math.max(...h.map(k => best(k.s))); if (b > old * 1.001) out.push(x.e); } return out;
+  const out = []; for (const x of session.x) { if (!x.s.length) continue; const h = history(log.filter(s => s.id !== session.id), x.e); if (!h.length) continue; const g = gauge([...h, x]), b = g.of(x.s), old = Math.max(...h.map(k => g.of(k.s))); if (b > old * 1.001) out.push(x.e); } return out;
 }
 export const load = s => s.x.reduce((a, x) => a + x.s.reduce((b, [w, r]) => b + w * r * (EX[x.e]?.each ? 2 : 1), 0), 0);

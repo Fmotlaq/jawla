@@ -1,7 +1,7 @@
 import { EX, PROGS, GROUPS, PICK, REST, CLIPS } from './data.js';
 import { S, had, put, save, cloud, synced, backup, restore, canSave } from './store.js';
 import * as L from './logic.js';
-import { $, $$, esc, ic, num, nf, cnt, W, digits, today, ago, mmss, unit, toast, sheet, closeSheet, chart } from './ui.js';
+import { $, $$, esc, ic, num, nf, wt, cnt, many, W, digits, today, ago, mmss, unit, toast, sheet, closeSheet, chart } from './ui.js';
 import * as stage from './stage.js';
 import { foodPage, foodAct, foodInput } from './food.js';
 import { still, wakeAudio, bell as ring, clank, count, buzz, mark, change, grow } from './feel.js';
@@ -14,7 +14,7 @@ const tint = (id, w) => made.has(id + w) ? w : EX[id].world;
 export const thumb = (id, w) => `img/${id.replace(/_/g, '-')}-${tint(id, w)}.webp`;
 const th = (id, w) => `<span class="th w-${tint(id, w)}"><i style="background-image:url(${thumb(id, w)})"></i></span>`;
 const range = e => `<span class="n">${e.sets || 0} × ${e.lo}–${e.hi}</span>`;
-const lastTop = id => { const h = L.history(S.log, id), l = h[h.length - 1]; return l ? `${nf(l.s[0][0])} ${unit()}` : ''; };
+const lastTop = id => { const h = L.history(S.log, id), l = h[h.length - 1]; return !l ? '' : l.s[0][0] ? `${wt(l.s[0][0])} ${unit()}` : 'بدون وزن'; };
 const giant = t => `<span class="giant" aria-hidden="true">${t}</span>`;
 // The day's name is set as large as the screen allows, whatever its length or font.
 // Its ink, not its line box, starts just under the top bar, so tall letters never touch the buttons.
@@ -22,6 +22,7 @@ const pen = document.createElement('canvas').getContext('2d');
 function fitGiant() {
   const g = $('.giant'); if (!g) return; const W0 = g.clientWidth, fam = getComputedStyle(g).fontFamily, at = px => { pen.font = `400 ${px}px ${fam}`; return pen.measureText(g.textContent); };
   let fs = Math.min(300, W0 * .5), m = at(fs); const w = Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight); if (w > W0 * .92) { fs = Math.floor(fs * W0 * .92 / w); m = at(fs); }
+  const f = $('.hero .foot'), room = f ? f.offsetTop + parseFloat(getComputedStyle(f).paddingTop) - (g.offsetTop - (parseFloat(g.style.marginTop) || 0)) - 6 : 1e3, ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; if (ink > room && room > 40) { fs = Math.floor(fs * room / ink); m = at(fs); } // on a low screen it stays above the words
   const up = m.actualBoundingBoxAscent - (fs + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2; g.style.setProperty('--fs', fs + 'px'); g.style.marginTop = (Number.isFinite(up) ? Math.round(up) : 0) + 'px';
 }
 addEventListener('load', () => setTimeout(fitGiant, 700)); document.fonts?.ready.then(fitGiant); document.fonts?.addEventListener?.('loadingdone', fitGiant);
@@ -64,7 +65,7 @@ function pageToday() {
   stage.mount($('#st'), { reveal: first(), world: D.world, hi, spin: true, yaw: /^(pull|post)/.test(D.key) ? 196 : 20, margin: [.02, .02, .115, underFeet()] });
 }
 // Share of the hero that the numbers and the button take, so the man stands just above them on any screen.
-const underFeet = () => Math.min(.5, ($('.hero .foot').offsetHeight - 46) / $('.hero').clientHeight);
+const underFeet = () => { const f = $('.hero .foot'); return Math.min(.5, (f.offsetHeight - parseFloat(getComputedStyle(f).paddingTop) + 18) / $('.hero').clientHeight); };
 let opened = 0; const first = () => !opened++; // the lights come up once, when the site opens
 const dayName = s => PROGS[s.p]?.days.find(d => d.key === s.d)?.ar || '';
 const bell = (P, done, sel, fresh) => `<div class="bell"><span class="col"></span>${P.days.map(d => `<button class="plate w-${d.world} ${done.has(d.key) ? 'done' : ''} ${fresh === d.key ? 'new' : ''}" data-a="pick" data-v="${d.key}" aria-pressed="${d.key === sel}"><span class="dot">${done.has(d.key) ? ic('check') : ''}</span>${d.ar}</button>`).join('')}<span class="end"></span></div>`;
@@ -74,7 +75,7 @@ const FIRST = [
   ['اضبط الجهاز', 'المقعد والمسند لهم دبوس أو ذراع. وزن الجهاز يحدده دبوس الأوزان: كل ما نزل زاد الوزن.'],
   ['الوزن الصح', 'آخر عدّتين صعبة، وشكل الحركة ما تغيّر. لو كمّلت المدى كله بسهولة، زد.'],
   ['سجّل كل جولة', 'اكتب الوزن والعدّات، والموقع يقول لك متى تزيد بالحصة الجاية.'],
-  ['متى توقف', 'حرقان العضلة طبيعي. ألم حاد بمفصل لا: وقّف وبدّل التمرين من زر الجهاز مشغول. ولو عندك إصابة أو مرض، اسأل طبيبك قبل تبدأ.'],
+  ['متى توقّف', 'حرقان العضلة طبيعي. ألم حاد بمفصل لا: وقّف وبدّل التمرين من زر الجهاز مشغول. ولو عندك إصابة أو مرض، اسأل طبيبك قبل تبدأ.'],
   ['قبل ما تمشي', 'امسح الجهاز ورجّع الأوزان مكانها.']
 ];
 const deaf = () => canSave() ? '' : '<section class="wrap" style="padding-bottom:0"><div class="note inst"><b>متصفحك ما يحفظ</b><p>غالبًا أنت بالتصفح الخاص. افتح الموقع بصفحة عادية عشان ينحفظ سجلك.</p></div></section>';
@@ -84,7 +85,7 @@ function welcome() {
   view.innerHTML = `<div class="page"><section class="world hero w-blue">${giant('جولة')}<div class="stagehost" id="st"><div class="noimg" style="background-image:url(${thumb('chest_press', 'blue')})"></div></div>
    <div class="bar"><span class="brand">${ic('plate')}جولة</span>${share}</div>
    <div class="foot"><h1 class="subs ask">كم يوم تقدر تتمرن بالأسبوع؟</h1><div class="grid2">${[4, 5].map(n => `<button class="go" data-a="setprog" data-v="${n}"><span class="t">${num(n)}أيام</span></button>`).join('')}</div><p class="when">لو ما تضمن خمسة كل أسبوع، خذ أربعة. تقدر تغيّره بأي وقت.</p>${early() ? `<p class="when">${early()}</p>` : ''}</div></section>
-   <div class="side">${inClaude ? install() : ''}<section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(36)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
+   <div class="side">${inClaude ? install() : ''}<section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(Object.keys(EX).length)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
   stage.mount($('#st'), { reveal: first(), world: 'blue', hi: { chest: 1, upperChest: 1, quads: 1, abs: 1, biceps: 1, sideDelt: 1, lats: 1, glutes: 1, triceps: 1, hams: 1, calves: 1 }, spin: true, margin: [.02, .02, .13, underFeet()] });
 }
 
@@ -107,45 +108,49 @@ const views = (l, st = '') => `<div class="views" role="group" aria-label="زا�
 const tempo = '<span class="tempo" aria-hidden="true"><i></i></span>', pace = el => r => el?.style.setProperty('--k', r.s.toFixed(3));
 const FLIP = new Set(['hack_squat', 'leg_press', 'goblet_squat', 'db_rdl']); // these start by going down
 const free = id => id.startsWith('db_') || id === 'goblet_squat' || id === 'bb_hip_thrust' || id === 'incline_curl';
-const keyLine = (id, w) => { const v = EX[id].vol, a = Object.keys(v).filter(g => v[g] >= 1).map(g => GROUPS[g].ar), b = Object.keys(v).filter(g => v[g] < 1).map(g => GROUPS[g].ar); return `<div class="key"><span><i></i>${a.join('، ')}</span>${b.length ? `<span class="two"><i></i>يساعد: ${b.join('، ')}</span>` : ''}${w && !free(id) ? `<span class="mv" style="--mv:${w === 'white' || w === 'yellow' ? '#1b3ea9' : '#f2b61c'}"><i></i>يتحرّك من الجهاز</span>` : ''}</div>`; };
+const under = new Set(['glutes', 'hams', 'quads']); // these sit under the shorts, where a helping muscle is a deep red, not pink
+const keyLine = (id, w) => { const v = EX[id].vol, a = Object.keys(v).filter(g => v[g] >= 1).map(g => GROUPS[g].ar), h = Object.keys(v).filter(g => v[g] < 1), b = h.map(g => GROUPS[g].ar), dk = h.filter(g => under.has(g)).length; return `<div class="key"><span><i></i>${a.join('، ')}</span>${b.length ? `<span class="two${dk ? dk === h.length ? ' dk' : ' mx' : ''}"><i></i>يساعد: ${b.join('، ')}</span>` : ''}${w && !free(id) ? `<span class="mv" style="--mv:${w === 'white' || w === 'yellow' ? '#1b3ea9' : '#f2b61c'}"><i></i>يتحرّك من الجهاز</span>` : ''}</div>`; };
 const howTo = id => { const x = EX[id]; return `<div class="how"><div><h3>قبل ما تبدأ</h3><ul>${x.set.map(t => `<li>${t}</li>`).join('')}</ul></div><div><h3>الحركة</h3><ol class="steps" id="go">${x.go.map(t => `<li>${t}</li>`).join('')}</ol></div><div><h3>انتبه من</h3><ul class="no">${x.no.map(t => `<li>${t}</li>`).join('')}</ul></div></div>`; };
+// Where this exercise could stand in his programme: the slot it can fill, or the slot it was taken out of.
+const seatFor = id => { if (!S.prog) return null; const all = [...new Set(prog().days.flatMap(d => d.ex.map(e => e.id)))], now = k => S.swap[k] || k; return all.some(k => now(k) === id) ? null : all.find(k => k === id) || all.find(k => EX[k].alt.includes(id)) || null; };
+const adoptBtn = id => { const k = seatFor(id); return k ? `<button class="btn wide" style="margin-top:18px" data-a="adopt" data-v="${k}|${id}">${ic('swap')}خلّه بجدولي بدل ${EX[S.swap[k] || k].ar}</button>` : ''; };
 function pageMove(id) {
   const x = EX[id], w = worldOf(id), h = L.history(S.log, id);
   view.innerHTML = `<div class="page"><section class="world show w-${w}"><div class="stagehost" id="st" role="img" aria-label="مجسّم متحرك لتمرين ${x.ar}، اسحبه عشان تلفّه"><div class="noimg" style="background-image:url(${thumb(id, w)})"></div></div><div class="bar"><button class="icon" data-a="back" aria-label="رجوع">${ic('back')}</button>${views([['قدّام', 12], ['جنب', 88], ['ورا', 168]])}<button class="icon" data-a="play" aria-label="وقّف الحركة أو شغّلها">${ic(still.matches ? 'play' : 'pause')}</button></div><div class="cue"><b id="cue"></b>${tempo}</div></section>
-   <div class="side"><section class="wrap"><div class="title"><h1>${x.ar}</h1><span class="en">${x.en}</span></div>${keyLine(id, w)}${howTo(id)}
+   <div class="side"><section class="wrap"><div class="title"><h1>${x.ar}</h1><span class="en">${x.en}</span></div>${keyLine(id, w)}${adoptBtn(id)}${howTo(id)}
     ${CLIPS[id] ? `<div class="box"><a class="btn wide" href="https://www.youtube.com/watch?v=${CLIPS[id][0]}" target="_blank" rel="noopener">${ic('play')}شاهد مدرّب يشرحه</a><p class="small mute" style="text-align:center;margin-top:6px">يوتيوب بالإنجليزي، قناة <span class="en">${CLIPS[id][1]}</span></p></div>` : ''}
     <div class="box"><h3>لو الجهاز مشغول أو مو موجود</h3>${x.alt.map(a => `<a class="row" href="#${slug(a)}">${th(a, EX[a].world)}<span><b>${EX[a].ar}</b><span class="en">${EX[a].en}</span></span>${ic('fwd')}</a>`).join('')}</div>
-    ${h.length ? `<div class="box"><h3>سجلك</h3>${h.length > 1 ? '<svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك بالتمرين"></svg><p class="small mute">أقصى وزن متوقع لعدّة وحدة، محسوب من جولاتك.</p>' : ''}${h.slice(-4).reverse().map(k => `<div class="opt"><span class="mute">${ago(k.t)}</span><span class="sets">${k.s.map(([a, b]) => `<span class="n">${nf(a)} × ${b}</span>`).join('')}</span></div>`).join('')}</div>` : ''}</section></div></div>`;
+    ${h.length ? `<div class="box"><h3>سجلك</h3>${h.length > 1 ? `<svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك بالتمرين"></svg><p class="small mute">${L.gauge(h).reps ? 'أكثر عدّات سوّيتها بجولة.' : 'أقصى وزن متوقع لعدّة وحدة، محسوب من جولاتك.'}</p>` : ''}${h.slice(-4).reverse().map(k => `<div class="opt"><span class="mute">${ago(k.t)}</span><span class="sets">${k.s.map(q => `<span>${dose(q)}</span>`).join('')}</span></div>`).join('')}</div>` : ''}</section></div></div>`;
   const H = $('.show').clientHeight || 500, go = $$('#go li'), flip = FLIP.has(id) ? 1 : 0;
   stage.mount($('#st'), { move: id, world: w, margin: [.05, .05, Math.min(.2, 66 / H), Math.min(.26, 92 / H)], onTap: () => A.play(null, $('[data-a=play]')), onTick: pace($('.tempo i')),
     onPhase: p => { const c = $('#cue'); if (c) c.textContent = cueFor(id, p); if (p < 0) return; go[0]?.parentNode.classList.add('live'); go.forEach((l, i) => l.classList.toggle('now', i === (p < 2 ? 0 : 1) ^ flip)); } });
-  if (h.length > 1) chart($('#hx'), h.slice(-20).map(k => ({ x: k.t, y: L.best(k.s), l: ago(k.t) })));
+  if (h.length > 1) { const g = L.gauge(h); chart($('#hx'), h.slice(-20).map(k => ({ x: k.t, y: g.of(k.s), l: ago(k.t) })), g.reps ? { fmt: Math.round } : {}); }
 }
 
 /* ---------------------------------------------------------- progress */
 let lift = null; const half = x => nf(Math.round(x * 2) / 2);
 function pageProgress() {
   const P = prog(), pv = L.planVolume(P.n), wk = S.log.filter(s => Date.now() - s.t0 < 7 * 864e5), v = L.volume(wk), any = wk.length > 0, hi = {}, mx = Math.max(...Object.values(pv));
-  for (const g in GROUPS) { const r = any ? Math.min(1, (v[g] || 0) / (pv[g] || 1)) : (pv[g] || 0) / mx; if (r > 0) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, (.40 + .6 * r) * (GROUPS[g].hi[m] > .7 ? 1 : .8)); }
+  for (const g in GROUPS) { const r = any ? Math.min(1, (v[g] || 0) / (pv[g] || 1)) : (pv[g] || 0) / mx; if (r > 0) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, (.40 + .6 * r) * (GROUPS[g].hi[m] > .7 ? 1 : .4)); }
   const ids = [...new Set(S.log.flatMap(s => s.x.map(x => x.e)))].filter(id => EX[id]); if (!ids.includes(lift)) lift = ids[ids.length - 1] || null;
-  const h = lift ? L.history(S.log, lift) : [], t = S.log.length, mins = S.log.reduce((a, s) => a + (s.t1 - s.t0) / 6e4, 0);
+  const h = lift ? L.history(S.log, lift) : [], g = L.gauge(h), t = S.log.length, mins = S.log.reduce((a, s) => a + (s.t1 - s.t0) / 6e4, 0);
   view.innerHTML = `<div class="page"><section class="world show w-black" style="height:min(60svh,540px)"><div class="stagehost" id="st"></div><div class="bar"><span class="brand">تقدّمي</span>${share}<button class="icon" data-a="opts" aria-label="الإعدادات">${ic('gear')}</button></div><div class="cue"><b>${any ? 'شغل عضلاتك آخر 7 أيام' : 'توزيع جدولك بالأسبوع'}</b></div></section>
    <div class="side"><section class="wrap"><h2>${any ? 'جولاتك هذا الأسبوع' : 'جولات كل عضلة بالأسبوع'}</h2>${any ? '' : '<p class="small mute" style="margin-top:6px">ابدأ أول حصة، وتمتلي هذي الأشرطة بالمنجز.</p>'}
      <div class="vol">${Object.keys(GROUPS).filter(g => pv[g]).map(g => `<div><span>${GROUPS[g].ar}</span>${num(any ? `${half(v[g] || 0)}<small> / ${half(pv[g])}</small>` : half(pv[g]))}<span class="tr"><i style="width:${any ? Math.min(100, (v[g] || 0) / pv[g] * 100) : pv[g] / mx * 100}%"></i></span></div>`).join('')}</div>
-     ${t ? `<div class="box"><h2>من أول ما بدأت</h2><div class="stat" style="margin-top:12px"><div>${num(t)}حصة</div><div>${num(nf(mins / 60))}ساعة تمرين</div><div>${num(nf(S.log.reduce((a, s) => a + L.load(s), 0) / 1000))}طن مرفوع</div></div></div>` : ''}
-     ${lift ? `<div class="box"><h2>قوتك بكل تمرين</h2><div class="pills" style="margin-top:10px">${ids.map(id => `<button data-a="lift" data-v="${id}" aria-pressed="${id === lift}">${EX[id].ar}</button>`).join('')}</div><svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك" style="margin-top:12px"></svg><p class="small mute">أقصى وزن متوقع لعدّة وحدة (${unit()}).${L.stuck(S.log, lift) ? ' ثابت من ثلاث حصص: نزّل الوزن 10% حصة وحدة ثم ارجع تصاعدي.' : ''}</p></div>` : ''}
+     ${t ? `<div class="box"><h2>من أول ما بدأت</h2><div class="stat" style="margin-top:12px"><div>${num(t)}${many(t, W.ses)}</div><div>${num(nf(mins / 60))}ساعة تمرين</div><div>${num(nf(S.log.reduce((a, s) => a + L.load(s), 0) / 1000))}${S.opt.unit === 'رطل' ? 'ألف رطل' : 'طن مرفوع'}</div></div></div>` : ''}
+     ${lift ? `<div class="box"><h2>قوتك بكل تمرين</h2><div class="pills" style="margin-top:10px">${ids.map(id => `<button data-a="lift" data-v="${id}" aria-pressed="${id === lift}">${EX[id].ar}</button>`).join('')}</div>${h.length > 1 ? '<svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك" style="margin-top:12px"></svg>' : `<div class="stat" style="margin-top:16px"><div>${num(half(g.of(h[0].s)))}${g.reps ? 'عدّة' : unit()}</div></div>`}<p class="small mute" style="margin-top:6px">${g.reps ? 'أكثر عدّات سوّيتها بجولة.' : `أقصى وزن متوقع لعدّة وحدة (${unit()}).`}${h.length > 1 ? '' : ' الرسم يبدأ من حصتك الثانية.'}${L.stuck(S.log, lift) ? ' ثابت من ثلاث حصص: نزّل الوزن 10% حصة وحدة ثم ارجع تصاعدي.' : ''}</p></div>` : ''}
      ${t ? `<div class="box"><h2>حصصك</h2>${S.log.slice(-30).reverse().map(s => { const d = PROGS[s.p]?.days.find(k => k.key === s.d); return `<button class="opt" data-a="sess" data-v="${esc(s.id)}"><span style="display:flex;gap:12px;align-items:center"><span class="day w-${d?.world || 'black'}"></span><b>${d?.ar || ''}</b></span><span class="mute">${cnt(s.x.reduce((a, x) => a + x.s.length, 0), W.set)}، ${ago(s.t0)}</span></button>`; }).join('')}</div>` : ''}</section></div></div>`;
   stage.mount($('#st'), { world: 'black', hi, spin: true, yaw: 20, margin: [.03, .03, .12, .15] });
   $('.pills [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  if (h.length) chart($('#hx'), h.slice(-24).map(k => ({ x: k.t, y: L.best(k.s), l: ago(k.t) })));
+  if (h.length > 1) chart($('#hx'), h.slice(-24).map(k => ({ x: k.t, y: g.of(k.s), l: ago(k.t) })), g.reps ? { fmt: Math.round } : {});
 }
 function sessionSheet(id) {
   const s = S.log.find(x => x.id === id); if (!s) return;
-  sheet(`${dayName(s)}، ${ago(s.t0)}`, `<p class="mute">${cnt(Math.max(1, Math.round((s.t1 - s.t0) / 6e4)), W.min)}. اضغط أي رقم وعدّله.</p><div>${s.x.map((x, i) => `<div class="opt"><span>${EX[x.e]?.ar || ''}</span><span class="sets" style="justify-content:flex-end">${x.s.map(([a, b], j) => `<button data-a="fix" data-v="${esc(id)}|${i}|${j}"><span class="n">${nf(a)} × ${b}</span></button>`).join('')}</span></div>`).join('')}</div><button class="btn" data-a="delsess" data-v="${esc(id)}">احذف الحصة</button>`);
+  sheet(`${dayName(s)}، ${ago(s.t0)}`, `<p class="mute">${cnt(Math.max(1, Math.round((s.t1 - s.t0) / 6e4)), W.min)}. اضغط أي رقم وعدّله.</p><div>${s.x.map((x, i) => `<div class="opt"><span>${EX[x.e]?.ar || ''}</span><span class="sets" style="justify-content:flex-end">${x.s.map((q, j) => `<button data-a="fix" data-v="${esc(id)}|${i}|${j}">${dose(q)}</button>`).join('')}</span></div>`).join('')}</div><button class="btn" data-a="delsess" data-v="${esc(id)}">احذف الحصة</button>`);
 }
 function fixSheet(v) {
   const [id, i, j] = v.split('|'), x = S.log.find(k => k.id === id)?.x[i], q = x?.s[j]; if (!q) return;
-  sheet(EX[x.e]?.ar || 'تعديل', `<div class="grid2"><label class="fld"><span>الوزن (${unit()})</span><input id="fx-w" inputmode="decimal" autocomplete="off" value="${nf(q[0])}"></label><label class="fld"><span>العدّات</span><input id="fx-r" inputmode="numeric" autocomplete="off" value="${q[1]}"></label></div><button class="btn main wide" data-a="fixok" data-v="${esc(v)}">احفظ</button><button class="btn wide" data-a="fixdel" data-v="${esc(v)}">احذف الجولة</button>`);
+  sheet(EX[x.e]?.ar || 'تعديل', `<div class="grid2"><label class="fld"><span>الوزن (${unit()})</span><input id="fx-w" inputmode="decimal" autocomplete="off" value="${wt(q[0])}"></label><label class="fld"><span>العدّات</span><input id="fx-r" inputmode="numeric" autocomplete="off" value="${q[1]}"></label></div><button class="btn main wide" data-a="fixok" data-v="${esc(v)}">احفظ</button><button class="btn wide" data-a="fixdel" data-v="${esc(v)}">احذف الجولة</button>`);
 }
 function fixDone(v, del) {
   const [id, i, j] = v.split('|'), s = S.log.find(k => k.id === id), x = s?.x[i]; if (!x) return closeSheet();
@@ -166,7 +171,7 @@ function openPlayer() {
   drawPlayer(); clearInterval(tick); tick = setInterval(beat, 250); beat(); try { navigator.wakeLock?.request('screen').then(x => { wl = x; }, () => {}); } catch {}
 }
 const nextOpen = () => { const c = S.cur; for (let k = 0; k < c.x.length; k++) { const j = (c.i + k) % c.x.length; if (c.x[j].s.length < c.x[j].n) return j; } return -1; };
-const dose = ([a, b]) => num(`${nf(a)} × ${b}`);
+const dose = ([a, b]) => num(a ? `${wt(a)} × ${b}` : `× ${b}`);
 // One slot for each set. Grey: what he did last time. Coloured: done now, and a tap corrects it.
 const slots = (c, x, k, last) => `<div class="slots low" role="group" aria-label="الجولات">${Array.from({ length: Math.max(x.n, x.s.length, k + 1) }, (_, q) => x.s[q] ? `<button class="slot done w-${c.w} ${c.edit === q ? 'now' : ''} ${q === fresh ? 'pop' : ''}" data-a="edit" data-v="${q}" aria-label="عدّل الجولة ${q + 1}">${dose(x.s[q])}</button>` : `<span class="slot ${q === k ? 'now' : ''}">${last?.[q] ? dose(last[q]) : num(q + 1)}</span>`).join('')}</div>`;
 const foot = `<div class="pfoot"><button data-a="busy">${ic('swap')}الجهاز مشغول</button><button data-a="how">شرح التمرين</button></div>`;
@@ -176,16 +181,17 @@ function drawPlayer() {
   // Resting: the lights go down and the man waits. A new exercise stays half lit, so its machine can be seen on the way to it.
   st.classList.toggle('dim', !!c.rest); st.classList.toggle('next', next); const mood = { light: c.rest ? next ? .74 : .17 : 1, park: !!c.rest && !next };
   if (shown !== x.e) { shown = x.e; const el = $('#pst'), H = el.clientHeight || 440; $('.noimg', el).style.backgroundImage = `url(${thumb(x.e, c.w)})`;
-    stage.mount(el, { move: x.e, world: c.w, free: true, margin: [.03, .03, Math.min(.30, 90 / H), Math.min(.28, ($('.pstage .cue').offsetHeight || 22) / H + .02)], loose: 1.13, ...mood, onTap: () => stage.default.toggle(), onTick: pace($('.pstage .tempo i')), onPhase: p => { const q = $('#pcue'); if (q) q.textContent = cueFor(x.e, p); } });
+    stage.mount(el, { move: x.e, world: c.w, free: true, margin: [.04, .04, Math.min(.30, 90 / H), Math.min(.28, ($('.pstage .cue').offsetHeight || 22) / H + .02)], loose: 1.3, ...mood, onTap: () => stage.default.toggle(), onTick: pace($('.pstage .tempo i')), onPhase: p => { const q = $('#pcue'); if (q) q.textContent = cueFor(x.e, p); } });
   } else stage.set(mood);
   tintBar(); if (c.rest) return drawRest();
   const sg = L.suggest(S.log, x.e, x.n, x.lo, x.hi, stepOf(x.e)), prev = x.s[x.s.length - 1];
   if (!c.in || c.in.k !== `${c.i}.${k}`) c.in = { k: `${c.i}.${k}`, w: c.edit != null ? x.s[k][0] : prev ? prev[0] : sg.w, r: c.edit != null ? x.s[k][1] : prev && sg.first ? Math.max(x.lo, prev[1]) : sg.reps[k] ?? x.lo };
   const tip = c.edit != null || x.s.length ? '' : sg.first ? E.start || `اختر وزن تقدر عليه ${cnt(Math.round((x.lo + x.hi) / 2), W.rep)} ويبقى لك عدّة أو عدّتين.` : sg.back ? 'رجعت بعد انقطاع، فخففنا الوزن. ترجع لأوزانك خلال حصة أو حصتين.' : sg.up ? 'كمّلت كل الجولات آخر مرة، فزدنا الوزن.' : sg.down ? 'خففنا الوزن عشان ترجع للمدى المطلوب.' : 'بالرمادي أرقامك آخر مرة. زد عدّة لو قدرت.';
-  const warm = !x.s.length && c.edit == null && E.kind === 'c' && c.in.w > 0 && c.x.slice(0, c.i).every(y => EX[y.e].kind !== 'c' || !Object.keys(EX[y.e].vol).some(g => E.vol[g] >= 1 && EX[y.e].vol[g] >= .5)) ? `إحماء: ${num(nf(Math.round(c.in.w * .5 / 2.5) * 2.5))} ${unit()} × ${num(8)}، ثم ${num(nf(Math.round(c.in.w * .75 / 2.5) * 2.5))} × ${num(4)}.` : '';
+  const big = E.kind === 'c' && !x.s.length && c.edit == null && c.x.slice(0, c.i).every(y => EX[y.e].kind !== 'c' || !Object.keys(EX[y.e].vol).some(g => E.vol[g] >= 1 && EX[y.e].vol[g] >= .5)), q = S.opt.unit === 'رطل' ? 5 : 2.5, part = k => num(nf(Math.round(c.in.w * k / q) * q));
+  const warm = !big ? '' : c.in.w > 0 ? `إحماء: ${part(.5)} ${unit()} × ${num(8)}، ثم ${part(.75)} × ${num(4)}.` : sg.first ? `إحماء قبلها: جولة بنص الوزن × ${num(8)}.` : '';
   $('#pnl').innerHTML = `<header class="pn"><b>${E.ar}</b><span class="en">${E.en}</span></header>
    ${tip || warm ? `<div>${tip ? `<p class="tip">${tip}</p>` : ''}${warm ? `<p class="tip">${warm}</p>` : ''}</div>` : ''}${slots(c, x, k, sg.last)}
-   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', `العدّات ${num(`${x.lo}–${x.hi}`)}${E.side ? ' لكل يد' : ''}`, c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" value="${v == null ? '' : nf(v)}" placeholder="0"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
+   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', `العدّات ${num(`${x.lo}–${x.hi}`)}${E.side ? ' لكل يد' : ''}`, c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" value="${v == null ? '' : wt(v)}" placeholder="0"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
    <button class="setok" data-a="done">${ic('check')}<span>${c.edit != null ? `احفظ الجولة ${num(k + 1)}` : k >= x.n ? 'سجّل جولة إضافية' : `تمّت الجولة ${num(k + 1)} من ${num(x.n)}`}</span></button>
    ${c.edit != null ? `<div class="pfoot"><button data-a="delset">${ic('x')}احذف الجولة</button><button data-a="noedit">إلغاء</button></div>` : foot}`;
 }
@@ -223,14 +229,15 @@ function finish() {
   const c = S.cur, x = c.x.filter(y => y.s.length).map(y => ({ e: y.e, s: y.s })); clearInterval(tick); S.cur = null;
   if (!x.length) { put(); closePlayer(); return; }
   const s = { id: 's' + c.t0, t0: c.t0, t1: Date.now(), p: c.p, d: c.d, x, u: Date.now() }; S.log.push(s); S.log.sort((a, b) => a.t0 - b.t0); save(s.id);
-  const P = PROGS[c.p], wk = L.week(S.log, c.p), pr = L.records(S.log, s), sets = x.reduce((a, y) => a + y.s.length, 0); stage.unmount();
+  const P = PROGS[c.p], wk = L.week(S.log, c.p), pr = L.records(S.log, s), sets = x.reduce((a, y) => a + y.s.length, 0), mins = Math.max(1, Math.round((s.t1 - s.t0) / 6e4)); stage.unmount();
   const hi = {}; x.forEach(y => { for (const g in EX[y.e].vol) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, GROUPS[g].hi[m] * (EX[y.e].vol[g] >= 1 ? 1 : .42)); });
+  const legs = /^legs/.test(c.d); // he turns to show what he trained: his back, or the whole of him on a leg day
   player.innerHTML = `<section class="world fin w-${c.w}"><h1>${wk.full ? 'كمّلت الأسبوع' : 'كفو عليك'}</h1><p class="when">${wk.full ? 'كل الأوزان على البار.' : `ركّبت وزن ${dayName(s)} على البار.`}</p>${bell(P, wk.done, null, c.d)}
-    <div class="facts">${[[Math.max(1, Math.round((s.t1 - s.t0) / 6e4)), 'دقيقة'], [sets, 'جولة'], [L.load(s), `${unit()} مرفوعة`]].map(([n, t]) => `<div><span class="n" data-up="${n}">${nf(n)}</span>${t}</div>`).join('')}</div>
-    <div class="finman"><div class="stagehost" id="fst"></div></div>
-    ${pr.length ? `<div class="prs"><h2>أرقام جديدة</h2>${pr.map(id => { const b = x.find(y => y.e === id).s.reduce((a, q) => L.e1rm(...q) > L.e1rm(...a) ? q : a); return `<div class="opt"><span>${EX[id].ar}</span>${dose(b)}</div>`; }).join('')}</div>` : ''}
+    <div class="facts">${[[mins, many(mins, W.min)], [sets, many(sets, W.set)], [L.load(s), `${unit()} مرفوعة`]].filter(f => f[0]).map(([n, t]) => `<div><span class="n" data-up="${n}">${nf(n)}</span>${t}</div>`).join('')}</div>
+    <div class="finman ${legs ? 'whole' : ''}"><div class="stagehost" id="fst"></div></div>
+    ${pr.length ? `<div class="prs"><h2>أرقام جديدة</h2>${pr.map(id => { const b = L.topSet(x.find(y => y.e === id).s); return `<div class="opt"><span>${EX[id].ar}</span>${dose(b)}</div>`; }).join('')}</div>` : ''}
     ${volatile() ? '<div class="prs"><p style="font-size:16px;line-height:1.6">متصفحك يمسح سجلك إذا انقفل. انسخه الآن والصقه بالملاحظات، وترجعه من الإعدادات.</p><button class="btn wide" data-a="copy" style="margin-top:10px">انسخ سجلي</button></div>' : ''}
-    <div class="finend"><button class="go" data-a="closefin">تم</button></div></section>`; climb(player); stage.mount($('#fst'), { win: true, reveal: true, world: c.w, hi, yaw: 0, hold: true, frame: [.80, 1.86], margin: [.02, .02, .03, .0] }); $$('.fin .plate').forEach(b => { b.disabled = true; });
+    <div class="finend"><button class="go" data-a="closefin">تم</button></div></section>`; climb(player); stage.mount($('#fst'), { win: true, reveal: true, world: c.w, hi, yaw: /^(pull|post)/.test(c.d) ? 180 : 0, hold: true, frame: legs ? [-.02, 1.86] : [.80, 1.86], margin: [.02, .02, .03, legs ? .02 : .0] }); $$('.fin .plate').forEach(b => { b.disabled = true; });
 }
 
 /* ----------------------------------------------------------- dialogs */
@@ -246,7 +253,7 @@ function options() {
 function allSheet() { sheet('تمارين الحصة', `<div>${S.cur.x.map((y, j) => `<button class="row" data-a="jump" data-v="${j}" ${j === S.cur.i ? 'aria-current="true"' : ''}>${th(y.e, S.cur.w)}<span><b>${EX[y.e].ar}</b><span class="en">${EX[y.e].en}</span></span><span class="rt"><span class="n">${y.s.length}/${y.n}</span><small>${y.s.length >= y.n ? 'خلص' : 'جولات'}</small></span></button>`).join('')}</div>`); }
 function busySheet() {
   const x = cx(), later = S.cur.x.some((y, j) => j !== S.cur.i && y.s.length < y.n);
-  sheet('الجهاز مشغول؟', `${later && !x.s.length ? '<button class="btn main wide" data-a="later">أجّله لآخر الحصة</button>' : ''}<div><h3>أو بدّله بتمرين لنفس العضلة</h3>${EX[x.e].alt.map(a => `<button class="row" data-a="swapto" data-v="${a}">${th(a, EX[a].world)}<span><b>${EX[a].ar}</b><span class="en">${EX[a].en}</span></span>${ic('swap')}</button>`).join('')}</div><button class="opt" role="switch" aria-checked="false" data-a="keep"><span>خلّه البديل دايم بجدولي</span><span class="sw"></span></button>`);
+  sheet('الجهاز مشغول؟', `${later && !x.s.length ? '<button class="btn main wide" data-a="later">أجّله لآخر الحصة</button>' : ''}<div><h3>أو بدّله بتمرين لنفس العضلة</h3>${EX[x.e].alt.filter(a => !S.cur.x.some(y => y.e === a)).map(a => `<button class="row" data-a="swapto" data-v="${a}">${th(a, EX[a].world)}<span><b>${EX[a].ar}</b><span class="en">${EX[a].en}</span></span>${ic('swap')}</button>`).join('')}</div><button class="opt" role="switch" aria-checked="false" data-a="keep"><span>خلّه البديل دايم بجدولي</span><span class="sw"></span></button>`);
 }
 
 /* ------------------------------------------------------------ events */
@@ -263,9 +270,10 @@ const A = {
   yaw(v, b) { const on = b.getAttribute('aria-pressed') === 'true'; $$('[data-a=yaw]', b.parentNode).forEach(k => k.setAttribute('aria-pressed', false)); if (on) stage.default.reset(); else { b.setAttribute('aria-pressed', true); stage.default.yaw(+v); } },
   inc(v) { bump(v, 1); buzz(6); }, dec(v) { bump(v, -1); buzz(6); }, done() { wakeAudio(); finishSet(); }, edit(v) { const c = S.cur; c.edit = c.edit === +v ? null : +v; c.rest = null; c.in = null; put(); drawPlayer(); }, noedit() { S.cur.edit = null; S.cur.in = null; drawPlayer(); }, delset() { const c = S.cur; cx().s.splice(c.edit, 1); c.edit = null; c.in = null; put(); drawPlayer(); },
   all: allSheet, jump(v) { closeSheet(); const c = S.cur; c.i = +v; if (!$('#pst')) return; c.edit = null; c.in = null; put(); drawPlayer(); }, more() { const r = S.cur.rest; if (r) { r.end += 15000; r.dur = Math.max(r.dur, (r.end - Date.now()) / 1000); put(); beat(); } }, skip() { S.cur.rest = null; put(); drawPlayer(); },
+  adopt(v) { const [k, id] = v.split('|'); if (k === id) delete S.swap[k]; else S.swap[k] = id; save(); buzz(12); again(); toast(k === id ? 'رجع لجدولك.' : 'صار بجدولك.'); },
   busy: busySheet, keep(v, b) { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); },
   later() { const c = S.cur, [x] = c.x.splice(c.i, 1); c.x.push(x); c.i = 0; c.i = nextOpen(); c.in = null; put(); closeSheet(); drawPlayer(); },
-  swapto(v) { const c = S.cur, x = cx(), keep = $('[data-a=keep]')?.getAttribute('aria-checked') === 'true'; if (keep) { const slot = Object.keys(S.swap).find(k => S.swap[k] === x.e) || x.e; if (slot === v) delete S.swap[slot]; else S.swap[slot] = v; save(); } if (x.s.length) { const n = x.n - x.s.length; x.n = x.s.length; c.x.splice(c.i + 1, 0, { e: v, n: Math.max(1, n), lo: x.lo, hi: x.hi, s: [] }); c.i++; } else x.e = v; c.in = null; put(); closeSheet(); drawPlayer(); },
+  swapto(v) { const c = S.cur, x = cx(), keep = $('[data-a=keep]')?.getAttribute('aria-checked') === 'true'; if (keep) { const slot = Object.keys(S.swap).find(k => S.swap[k] === x.e) || x.e; if (slot === v) delete S.swap[slot]; else S.swap[slot] = v; save(); } if (x.s.length) { const n = x.n - x.s.length; x.n = x.s.length; c.x.splice(c.i + 1, 0, { e: v, n: Math.max(1, n), ...L.reps(v, x.lo, x.hi), s: [] }); c.i++; } else Object.assign(x, { e: v }, L.reps(v, x.lo, x.hi)); c.in = null; put(); closeSheet(); drawPlayer(); },
   how() { const id = cx().e; sheet(EX[id].ar, keyLine(id) + howTo(id)); },
   leave() { const n = S.cur.x.reduce((a, x) => a + x.s.length, 0); sheet('تطلع من الحصة؟', `<button class="btn main wide" data-a="later2">أرجع لها بعدين</button>${n ? `<button class="btn wide" data-a="endnow">خلّصها واحفظ ${cnt(n, W.set)}</button>` : ''}<button class="btn wide" data-a="drop">الغِ الحصة</button>`); },
   later2() { closeSheet(); closePlayer(); }, endnow() { closeSheet(); finish(); }, drop() { S.cur = null; put(); closeSheet(); closePlayer(); }, closefin() { scrollTo(0, 0); closePlayer(); },
@@ -286,7 +294,7 @@ function toUnit(v) {
   S.log.forEach(s => { s.x.forEach(x => { x.s = cv(x.s); }); s.u = Date.now(); save(s.id); }); if (S.cur) { S.cur.x.forEach(x => { x.s = cv(x.s); }); S.cur.in = null; } save();
 }
 const stepOf = id => EX[id].inc * (S.opt.unit === 'رطل' ? 2 : 1);
-function bump(f, d) { const c = S.cur, i = $('#in-' + f), st = f === 'w' ? stepOf(cx().e) : 1, v = Math.max(f === 'r' ? 1 : 0, Math.round((clean(i.value) + d * st) * 100) / 100); i.value = nf(v); c.in[f] = v; put(); }
+function bump(f, d) { const c = S.cur, i = $('#in-' + f), st = f === 'w' ? stepOf(cx().e) : 1, v = Math.max(f === 'r' ? 1 : 0, Math.round((clean(i.value) + d * st) * 100) / 100); i.value = wt(v); c.in[f] = v; put(); }
 document.addEventListener('click', e => { if (Date.now() < quiet) return; const b = e.target.closest('[data-a]'); if (e.target.id === 'sheet') return closeSheet(); if (!b || b.disabled) return; const a = b.dataset.a; if (a in A) A[a](b.dataset.v, b, e); else foodAct(a, b.dataset.v, b); });
 document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f && S.cur?.in) { S.cur.in[f] = clean(e.target.value); put(); } else foodInput(e); });
 document.addEventListener('focusin', e => { if (e.target.matches?.('.st input,.fld input')) setTimeout(() => e.target.select?.(), 0); });

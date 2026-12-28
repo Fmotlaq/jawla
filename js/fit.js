@@ -31,7 +31,7 @@ function solveFit(P, yaw, pitch, fov, aspect, m) {
   return { target: T, dist: d };
 }
 // Fit the athlete tightly; let the fixed frame of the machine use a little more room if it needs it.
-export function fit(id, { yaw, pitch, fov = 30, aspect = 1, margin = [0.06, 0.06, 0.07, 0.07], loose = 1.16 } = {}) {
+export function fit(id, { yaw, pitch, fov = 30, aspect = 1, margin = [0.06, 0.06, 0.07, 0.07], loose = 1.2 } = {}) {
   const c = MOVES[id].cam, s = scene(id); yaw ??= c.yaw; pitch ??= c.pitch;
   const a = solveFit(s.A, yaw, pitch, fov, aspect, margin), all = solveFit(s.A.concat(s.S), yaw, pitch, fov, aspect, margin.map((x, i) => i > 1 ? x : x * 0.6)); // above and below, the machine stays clear of the words
   if (all.dist <= a.dist * loose) return { yaw, pitch, fov, ...all };

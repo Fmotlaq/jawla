@@ -49,6 +49,16 @@ export const rotAxis = (k, a) => {
 };
 export const euler = (ex, ey, ez) => mm(rotY(ey * RAD), mm(rotX(ex * RAD), rotZ(ez * RAD)));
 export const chain = (...m) => m.reduce((a, b) => mm(a, b));
+// A rigid transform as two quaternions (turn, then move), so joints bend like joints when transforms are blended.
+export const dual = A => {
+  const t = A[0] + A[5] + A[10]; let x, y, z, w;
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; w = s / 4; x = (A[9] - A[6]) / s; y = (A[2] - A[8]) / s; z = (A[4] - A[1]) / s; }
+  else if (A[0] > A[5] && A[0] > A[10]) { const s = Math.sqrt(1 + A[0] - A[5] - A[10]) * 2; w = (A[9] - A[6]) / s; x = s / 4; y = (A[1] + A[4]) / s; z = (A[2] + A[8]) / s; }
+  else if (A[5] > A[10]) { const s = Math.sqrt(1 + A[5] - A[0] - A[10]) * 2; w = (A[2] - A[8]) / s; x = (A[1] + A[4]) / s; y = s / 4; z = (A[6] + A[9]) / s; }
+  else { const s = Math.sqrt(1 + A[10] - A[0] - A[5]) * 2; w = (A[4] - A[1]) / s; x = (A[2] + A[8]) / s; y = (A[6] + A[9]) / s; z = s / 4; }
+  const a = A[3] / 2, b = A[7] / 2, c = A[11] / 2;
+  return [x, y, z, w, a * w + b * z - c * y, b * w + c * x - a * z, c * w + a * y - b * x, -(a * x + b * y + c * z)];
+};
 // Rotation about an axis that passes through a point.
 export const pivot = (p, k, a) => chain(T(p[0], p[1], p[2]), rotAxis(k, a), T(-p[0], -p[1], -p[2]));
 // Smallest rotation taking unit a to unit b, scaled by f.

@@ -1,6 +1,6 @@
 // The live 3D view. One canvas is shared by the whole app and moves to whichever screen needs it.
 import { Stage, hexLin } from './gl.js';
-import { solve, unpack, M } from './body.js';
+import { solve, unpack, binding, M } from './body.js';
 import { MOVES, repAt, REP } from './moves.js';
 import './moves2.js';
 import { fit, scene } from './fit.js';
@@ -27,17 +27,21 @@ function tune(dt) {
   if (before && avg > before * .86 && before < .037) { step--; calm = true; settle(); refit(); return; }
   before = 0; if (avg > .026 && step < STEPS.length - 1) { before = avg; step++; settle(); refit(); } else if (step === STEPS.length - 1) calm = true;
 }
+// Long work goes in slices of 10 ms, and the page answers in between.
+const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+const easy = async g => { let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > 10) { await breathe(); t = performance.now(); } return r.value; };
 export const ready = () => !!gl;
 export const broken = () => failed;
 export async function start() {
   if (gl || failed) return !!gl;
   return starting ||= (async () => {
     try {
-      const r = await fetch('data/body.json'), mesh = unpack(await r.json());
+      const file = fetch('data/body.json').then(r => r.json()); file.catch(() => {});
       canvas = document.createElement('canvas'); canvas.className = 'cv'; canvas.setAttribute('aria-hidden', 'true');
-      gl = new Stage(canvas, mesh); if (!drawsWell()) { plain = true; if (!drawsWell()) { gl = null; throw new Error('the picture comes out dark'); } }
-      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
-      canvas.addEventListener('webglcontextrestored', () => { gl.primReady = false; gl.init(); if (host) { load(); wake(); } });
+      const s = new Stage(canvas), mesh = unpack(await file); await breathe(); mesh.skin.bind = await easy(binding(mesh.skin)); s.dress(mesh); await breathe();
+      gl = s; if (!drawsWell()) { plain = true; if (!drawsWell()) { gl = null; throw new Error('the picture comes out dark'); } }
+      canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; if (host?.querySelector('.noimg')) host.classList.add('no3d'); }); // the still picture stands in until the phone gives the drawing back
+      canvas.addEventListener('webglcontextrestored', () => { gl.primReady = false; gl.gMach = null; gl.init(); host?.classList.remove('no3d'); if (host) { load(); wake(); } });
       return true;
     } catch (e) { console.warn('3D view is off:', e.message); failed = true; return false; }
   })();
@@ -102,7 +106,7 @@ let framed = null;
 function refit() {
   if (!gl || !host) return; const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
   [, gl.passes, gl.reflect, gl.taps] = STEPS[step]; gl.reflect = !!gl.reflect && !plain; if (plain) gl.taps = 0; gl.resize(w, h, Math.min(STEPS[step][0], devicePixelRatio || 1)); const asp = w / h, m = o.margin || [.05, .05, .06, .06];
-  if (o.move) framed = fit(o.move, { yaw: view.home, pitch: view.hp, aspect: asp, margin: m, loose: o.loose || 1.16 });
+  if (o.move) framed = fit(o.move, { yaw: view.home, pitch: view.hp, aspect: asp, margin: m, loose: o.loose || 1.2 });
   else { const [y0, y1] = o.frame || [-.015, 1.845], fov = 24, H = y1 - y0, k = 1 - m[2] - m[3], d = Math.max(H / (2 * Math.tan(fov * Math.PI / 360) * k), (o.win ? 1.06 : 1.0) / (2 * Math.tan(fov * Math.PI / 360) * asp * (1 - m[0] - m[1]))), full = 2 * d * Math.tan(fov * Math.PI / 360); framed = { fov, dist: d, target: [0, (y0 + y1) / 2 + full * (m[2] - m[3]) / 2, 0] }; }
 }
 function frame(t) {
