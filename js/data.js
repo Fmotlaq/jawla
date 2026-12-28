@@ -147,22 +147,22 @@ export const CLIPS = {
 const D = (key, ar, en, world, sub, ex) => ({ key, ar, en, world, sub, ex: ex.map(([id, sets, lo, hi]) => ({ id, sets, lo, hi })) });
 export const PROGS = {
   3: { n: 3, tag: 'Full body', cycle: ['fulla', 0, 'fullb', 0, 'fullc', 0, 0], days: [
-    D('fulla', 'كامل أ', 'Full body A', 'blue', ['فخذ', 'صدر', 'ظهر', 'كتف'], [['hack_squat', 3, 6, 10], ['chest_press', 3, 6, 10], ['chest_row', 4, 8, 12], ['leg_curl', 2, 8, 12], ['lateral_cable', 2, 12, 20]]),
+    D('fulla', 'كامل أ', 'Full body A', 'blue', ['فخذ', 'صدر', 'ظهر', 'كتف'], [['hack_squat', 3, 6, 10], ['chest_press', 3, 6, 10], ['chest_row', 3, 8, 12], ['leg_curl', 2, 8, 12], ['lateral_cable', 3, 12, 20]]),
     D('fullb', 'كامل ب', 'Full body B', 'yellow', ['صدر', 'ظهر', 'أرداف', 'كتف', 'بايسبس'], [['incline_press', 3, 6, 10], ['pulldown_neutral', 3, 8, 12], ['hip_thrust', 2, 8, 12], ['lateral_cable', 2, 12, 20], ['preacher', 2, 8, 12], ['ab_machine', 2, 10, 15]]),
     D('fullc', 'كامل ج', 'Full body C', 'green', ['فخذ', 'ظهر', 'صدر', 'ترايسبس', 'سمانة'], [['leg_press', 3, 8, 12], ['seated_row', 3, 8, 12], ['chest_press', 2, 8, 12], ['leg_curl', 2, 10, 15], ['overhead_triceps', 2, 10, 15], ['calf_standing', 2, 10, 15]])
   ] },
   5: { n: 5, tag: 'PPL / UL', cycle: ['push', 'pull', 'legsa', 0, 'upper', 'legsb', 0], days: [
-    D('push', 'دفع', 'Push', 'blue', ['صدر', 'كتف', 'ترايسبس'], [['chest_press', 4, 6, 10], ['shoulder_press', 2, 8, 12], ['pec_deck', 2, 10, 15], ['lateral_cable', 3, 12, 20], ['overhead_triceps', 2, 10, 15]]),
-    D('pull', 'سحب', 'Pull', 'yellow', ['ظهر', 'كتف خلفي', 'بايسبس'], [['chest_row', 4, 8, 12], ['pulldown_neutral', 4, 8, 12], ['reverse_pec', 2, 12, 20], ['preacher', 3, 8, 12]]),
-    D('legsa', 'سفلي أ', 'Lower A', 'green', ['فخذ', 'سمانة', 'بطن'], [['hack_squat', 4, 6, 10], ['leg_extension', 2, 10, 15], ['leg_curl', 3, 8, 12], ['calf_standing', 2, 10, 15], ['ab_machine', 2, 10, 15]]),
+    D('push', 'دفع', 'Push', 'blue', ['صدر', 'كتف', 'ترايسبس'], [['chest_press', 3, 6, 10], ['shoulder_press', 2, 8, 12], ['pec_deck', 2, 10, 15], ['lateral_cable', 3, 12, 20], ['overhead_triceps', 3, 10, 15]]),
+    D('pull', 'سحب', 'Pull', 'yellow', ['ظهر', 'كتف خلفي', 'بايسبس'], [['chest_row', 3, 8, 12], ['pulldown_neutral', 3, 8, 12], ['seated_row', 2, 8, 12], ['reverse_pec', 2, 12, 20], ['preacher', 3, 8, 12]]),
+    D('legsa', 'سفلي أ', 'Lower A', 'green', ['فخذ', 'سمانة', 'بطن'], [['hack_squat', 3, 6, 10], ['leg_extension', 3, 10, 15], ['leg_curl', 3, 8, 12], ['calf_standing', 2, 10, 15], ['ab_machine', 2, 10, 15]]),
     D('upper', 'علوي', 'Upper', 'white', ['صدر', 'ظهر', 'كتف', 'يدين'], [['incline_press', 3, 6, 10], ['seated_row', 3, 8, 12], ['pulldown_wide', 2, 8, 12], ['lateral_cable', 2, 12, 20], ['overhead_triceps', 2, 10, 15], ['incline_curl', 2, 10, 15]]),
     D('legsb', 'سفلي ب', 'Lower B', 'black', ['فخذ', 'أرداف', 'سمانة', 'بطن'], [['leg_press', 3, 8, 12], ['hip_thrust', 2, 8, 12], ['leg_curl', 2, 10, 15], ['back_extension', 2, 10, 15], ['calf_standing', 2, 10, 15], ['ab_machine', 2, 10, 15]])
   ] },
   4: { n: 4, tag: 'Anterior / Posterior', cycle: ['anta', 'posta', 0, 'antb', 'postb', 0, 0], days: [
     D('anta', 'أمامي أ', 'Anterior A', 'blue', ['فخذ أمامي', 'صدر', 'كتف', 'ترايسبس'], [['hack_squat', 3, 6, 10], ['chest_press', 3, 6, 10], ['shoulder_press', 2, 8, 12], ['lateral_cable', 3, 12, 20], ['overhead_triceps', 2, 10, 15], ['ab_machine', 2, 10, 15]]),
-    D('posta', 'خلفي أ', 'Posterior A', 'yellow', ['ظهر', 'أرداف', 'فخذ خلفي', 'بايسبس'], [['chest_row', 4, 8, 12], ['pulldown_neutral', 3, 8, 12], ['hip_thrust', 2, 8, 12], ['leg_curl', 2, 10, 15], ['preacher', 2, 8, 12], ['calf_standing', 2, 10, 15]]),
+    D('posta', 'خلفي أ', 'Posterior A', 'yellow', ['ظهر', 'أرداف', 'فخذ خلفي', 'بايسبس'], [['chest_row', 3, 8, 12], ['pulldown_neutral', 3, 8, 12], ['hip_thrust', 3, 8, 12], ['leg_curl', 2, 10, 15], ['preacher', 2, 8, 12], ['calf_standing', 2, 10, 15]]),
     D('antb', 'أمامي ب', 'Anterior B', 'green', ['صدر', 'فخذ أمامي', 'كتف', 'ترايسبس'], [['incline_press', 3, 6, 10], ['leg_press', 2, 8, 12], ['leg_extension', 2, 10, 15], ['pec_deck', 2, 10, 15], ['lateral_cable', 2, 12, 20], ['overhead_triceps', 2, 10, 15], ['ab_machine', 2, 10, 15]]),
-    D('postb', 'خلفي ب', 'Posterior B', 'white', ['ظهر', 'فخذ خلفي', 'أسفل الظهر', 'بايسبس'], [['seated_row', 4, 8, 12], ['pulldown_wide', 3, 8, 12], ['leg_curl', 2, 8, 12], ['back_extension', 2, 10, 15], ['incline_curl', 2, 10, 15], ['calf_standing', 2, 10, 15]])
+    D('postb', 'خلفي ب', 'Posterior B', 'white', ['ظهر', 'فخذ خلفي', 'أسفل الظهر', 'بايسبس'], [['seated_row', 3, 8, 12], ['pulldown_wide', 3, 8, 12], ['leg_curl', 2, 8, 12], ['back_extension', 3, 10, 15], ['incline_curl', 2, 10, 15], ['calf_standing', 2, 10, 15]])
   ] }
 };
 export const REST = { c: 135, i: 75 }; // seconds

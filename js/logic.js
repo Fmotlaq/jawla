@@ -38,7 +38,7 @@ export function squeeze(plan, mins) {
 export function choices(plan) { const f = minutes(plan); return [f, ...[.76, .56].map(k => Math.max(20, Math.round(f * k / 5) * 5))].filter((x, i, a) => a.indexOf(x) === i); }
 // A newcomer does two sets of each exercise until he has been round the programme twice; a light week is half the sets.
 export const settling = (log, p, exp) => exp === 0 && log.filter(s => !s.l).length < 2 * PROGS[p].n;
-export const ease = (plan, { settle, light }) => plan.map(e => ({ ...e, sets: light ? Math.ceil(e.sets / 2) : settle ? Math.min(2, e.sets) : e.sets }));
+export const ease = (plan, { settle, light }) => plan.map(e => ({ ...e, sets: light ? Math.max(1, Math[EX[e.id].kind === 'c' ? 'ceil' : 'floor'](e.sets / 2)) : settle ? Math.min(2, e.sets) : e.sets }));
 
 // History of one exercise, oldest first: [{t, s:[[w,r,left?]...]}]. Light weeks are left out, so they never look like lost strength.
 export const history = (log, id) => log.flatMap(s => s.l ? [] : s.x.filter(x => x.e === id && x.s.length).map(x => ({ t: s.t0, s: x.s })));
