@@ -25,11 +25,11 @@ export function closeSheet() { const s = $('#sheet'); if (s.hidden) return; s.hi
 // Line chart. pts: [{x, y, l}], goal: optional dashed line
 export function chart(el, pts, { fmt = nf, dots = true } = {}) {
   const w = el.clientWidth || 320, h = el.clientHeight || 190, L = 6, R = 44, T = 16, B = 26; if (!pts.length) { el.innerHTML = ''; return; }
-  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); const pad = Math.max((y1 - y0) * .18, y1 * .012, .5); y0 -= pad; y1 += pad; const x0 = pts[0].x, x1 = Math.max(pts[pts.length - 1].x, x0 + 1);
+  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y)); const pad = Math.max((y1 - y0) * .18, y1 * .012, .5); y0 -= pad; y1 += pad; const one = pts.length === 1, x0 = pts[0].x - (one ? 1 : 0), x1 = Math.max(pts[pts.length - 1].x, x0 + 1) + (one ? 1 : 0);
   const X = x => L + (w - L - R) * (x - x0) / (x1 - x0), Y = y => T + (h - T - B) * (1 - (y - y0) / (y1 - y0)), last = pts[pts.length - 1];
   const g = [y0 + (y1 - y0) * .15, (y0 + y1) / 2, y1 - (y1 - y0) * .15].map(v => `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${w - R + 7}" y="${Y(v) + 5}">${fmt(v)}</text>`).join('');
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('');
   const lab = pts.length > 1 ? [pts[0], last] : [last];
   el.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  el.innerHTML = `${g}${pts.length > 1 ? `<path d="${d}L${X(last.x)} ${h - B}L${X(x0)} ${h - B}Z" fill="var(--red)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${dots ? pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p === last ? 6 : 3.4}" fill="${p === last ? 'var(--red)' : 'var(--sheet)'}" stroke="var(--red)" stroke-width="2.4"/>`).join('') : ''}${lab.map((p, i) => `<text x="${i || pts.length === 1 ? X(p.x) : X(p.x)}" y="${h - 6}" text-anchor="${i || pts.length === 1 ? 'end' : 'start'}">${p.l}</text>`).join('')}`;
+  el.innerHTML = `${g}${pts.length > 1 ? `<path d="${d}L${X(last.x)} ${h - B}L${X(x0)} ${h - B}Z" fill="var(--red)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${dots ? pts.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p === last ? 6 : 3.4}" fill="${p === last ? 'var(--red)' : 'var(--sheet)'}" stroke="var(--red)" stroke-width="2.4"/>`).join('') : ''}${lab.map((p, i) => `<text x="${X(p.x)}" y="${h - 6}" text-anchor="${one ? 'middle' : i ? 'end' : 'start'}">${p.l}</text>`).join('')}`;
 }

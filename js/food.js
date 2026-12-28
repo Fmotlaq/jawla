@@ -11,12 +11,12 @@ const extra = (id, g) => { const x = N.FOODS[id]; return x.unit && x.unit[0] !==
 export function foodPage(v, stage) {
   view = v; stg = stage; stage.unmount(); const p = q(); calc();
   view.innerHTML = `<div class="page"><section class="world fhero w-green"><div class="bar"><span class="brand">الأكل</span></div><div id="fh"></div></section>
-   <div class="side"><section class="wrap"><h2>أرقامك</h2><p class="small mute" style="margin:6px 0 12px" id="fm">${p.mine ? '' : 'هذي أرقام مثال، اكتب أرقامك فوقها.'}</p>
+   <div class="side"><section class="wrap" style="padding-bottom:12px"><details class="me" ${p.mine ? '' : 'open'}><summary><b id="fm"></b><u>عدّل</u></summary><div class="in">
     <div class="grid3">${[['kg', 'الوزن (كجم)'], ['cm', 'الطول (سم)'], ['age', 'العمر']].map(([k, t]) => `<label class="fld"><span>${t}</span><input id="f-${k}" data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(p[k])}"></label>`).join('')}</div>
     <div class="grid2" style="margin-top:10px"><label class="fld"><span>نسبة الدهون % (اختياري)</span><input id="f-bf" data-q="bf" inputmode="decimal" autocomplete="off" placeholder="—" value="${esc(p.bf)}"></label><label class="fld"><span>الجنس</span><select id="f-sex" data-q="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>ذكر</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>أنثى</option></select></label></div>
     <label class="fld" style="margin-top:10px"><span>خطواتك باليوم تقريبًا</span><select id="f-act" data-q="act">${['أقل من 5,000', 'من 5,000 إلى 8,000', 'من 8,000 إلى 11,000', 'أكثر من 11,000'].map((t, i) => `<option value="${i}" ${+p.act === i ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-    <div style="margin-top:14px" id="fg"></div></section>
-    <section class="wrap" style="padding-top:4px"><div class="hd"><h2>أكل يومك</h2></div><div id="fn" style="margin:12px 0 4px"></div><div id="fmenu"></div></section>
+    <div style="margin-top:14px" id="fg"></div></div></details></section>
+    <section class="wrap" style="padding-top:10px"><h2>أكل يومك</h2><div id="fn" style="margin:12px 0 4px"></div><div id="fmenu"></div></section>
     <section class="wrap" style="padding-top:4px"><h2>تجهيز الدفعة</h2><div id="fshop"></div></section>
     <section class="wrap" style="padding-top:4px"><h2>المشي</h2><p id="fwalk" style="margin-top:8px"></p></section>
     <section class="wrap" style="padding-top:4px"><h2>وزنك</h2><div id="fbw"></div></section></div></div>`;
@@ -27,7 +27,7 @@ const seg = (a, opts, v) => `<div class="seg" role="group">${opts.map(([k, t]) =
 // Steps still missing from 8,000 a day, at a brisk 110 a minute.
 function walk() { const k = [4500, 1500, 0, 0][+q().act], t = Math.round(k / 110 / 5) * 5; $('#fwalk').innerHTML = k ? `هدفك ${num('8,000')} خطوة باليوم. ناقصك تقريبًا ${num(k.toLocaleString('en-US'))}، يعني ${cnt(t, W.min)} مشي سريع. امشها بعد الحديد أو برّا النادي، ويكفيك قبله ${num(5)} دقايق إحماء.` : `خطواتك كافية، ما تحتاج سير بالنادي. يكفيك ${num(5)} دقايق إحماء قبل الحديد.`; }
 function paint() {
-  const p = q(); calc(); walk();
+  const p = q(); calc(); walk(); who();
   $('#fg').innerHTML = `${seg('goal', [['cut', 'تنشيف'], ['keep', 'تثبيت'], ['bulk', 'تضخيم']], p.goal)}${p.goal !== 'keep' ? `<div style="margin-top:8px">${seg('pace', p.goal === 'cut' ? [[0, 'هادي'], [1, 'متوازن'], [2, 'سريع']] : [[0, 'نظيف'], [1, 'متوازن'], [2, 'سريع']], p.pace)}</div>` : ''}<p class="small mute" style="margin-top:10px">${tg.bad ? 'اكتب وزنك وطولك وعمرك عشان نحسب لك.' : tg.why === 'young' ? 'تحت 18 ما نحسب تنشيف. كل كفايتك وتمرّن، ولو تبي تنزل وزن خذ رأي طبيب أو أخصائي تغذية.' : tg.why === 'light' ? 'وزنك أقل من الطبيعي لطولك، والتنشيف ما يناسبك الآن. حسبنا لك سعرات التثبيت.' : tg.why === 'floor' ? 'وقفنا عند أقل حد آمن من السعرات.' : tg.goal === 'cut' ? `المتوقع تنزل ${num(nf(Math.abs(Math.round(tg.perWeek * 10) / 10)))} كجم بالأسبوع تقريبًا.` : tg.goal === 'bulk' ? `المتوقع تزيد ${num((Math.round(tg.perWeek * 100) / 100).toFixed(2))} كجم بالأسبوع تقريبًا.` : `هذي السعرات تثبّت وزنك.`}${p.sex === 'f' && tg.goal === 'cut' ? ' لو أنتِ حامل أو مرضع، التنشيف ما يناسبك إلا بإشراف طبيبتك.' : ''}</p>`;
   if (tg.bad) { $('#fh').innerHTML = `<div class="kcal"><span class="n">—</span><span>سعرة باليوم</span></div>`; ['fn', 'fmenu', 'fshop'].forEach(i => { $('#' + i).innerHTML = ''; }); weigh(); return; }
   const got = plan.reduce((a, m) => { for (const k in a) a[k] += m.s[k]; return a; }, { p: 0, c: 0, f: 0, k: 0 }), W3 = [['p', 'p', 'بروتين', tg.p * 4], ['yellow', 'c', 'كارب', tg.c * 4], ['blue', 'f', 'دهون', tg.f * 9]], mx = Math.max(...W3.map(x => x[3]));
@@ -52,7 +52,9 @@ function weigh() {
    ${+q().adj ? `<button class="btn" style="margin-top:12px" data-a="adj0">ألغِ التعديل (${num((q().adj > 0 ? '+' : '−') + Math.abs(q().adj))})</button>` : ''}`;
   if (l.length > 1) { const t = d => { const [y, m, k] = d.split('-').map(Number); return new Date(y, m - 1, k).getTime(); }; chart($('#bwc'), l.slice(-60).map(x => ({ x: t(x.d), y: x.kg, l: x.d.slice(5).split('-').reverse().map(Number).join('/') })), { dots: l.length < 30 }); }
 }
-function touch() { q().mine = true; const m = $('#fm'); if (m) m.textContent = ''; save(); }
+const GOAL = { cut: 'تنشيف', keep: 'تثبيت', bulk: 'تضخيم' };
+function who() { const p = q(), m = $('#fm'); if (m) m.innerHTML = p.mine ? `${num(esc(p.kg))} كجم، ${num(esc(p.cm))} سم، ${GOAL[p.goal]}` : 'اكتب أرقامك. هذي أرقام مثال'; }
+function touch() { q().mine = true; save(); }
 export function foodInput(e) {
   const k = e.target.dataset?.q; if (!k) return; const p = q(); let v = e.target.value;
   if (['kg', 'cm', 'age', 'bf'].includes(k)) v = digits(v).slice(0, 6); else if (k === 'act' || k === 'days') v = +v; p[k] = v; if (k !== 'days') touch(); else save();

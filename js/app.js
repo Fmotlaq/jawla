@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { $, $$, esc, ic, num, nf, cnt, W, digits, today, ago, mmss, unit, toast, sheet, closeSheet, chart } from './ui.js';
 import * as stage from './stage.js';
 import { foodPage, foodAct, foodInput } from './food.js';
+import { still, wakeAudio, bell as ring, clank, count, buzz, mark, change, grow } from './feel.js';
 
 const view = $('#view'), player = $('#player');
 const prog = () => PROGS[S.prog || 5], day = () => prog().days.find(d => d.key === S.pick) || prog().days.find(d => d.key === L.week(S.log, prog().n).next);
@@ -48,23 +49,23 @@ function pageToday() {
   if (!S.prog) return welcome();
   const P = prog(), D = day(), wk = L.week(S.log, P.n), full = L.planOf(P.n, D.key, S.swap), opts = L.choices(full); if (!opts.includes(S.mins)) S.mins = 0;
   const plan = L.squeeze(full, S.mins === opts[0] ? 0 : S.mins), sets = plan.reduce((a, e) => a + e.sets, 0), live = S.cur && S.cur.p === P.n;
-  const note = live ? `عندك حصة مفتوحة: ${dayName(S.cur)}.` : wk.today && !S.pick ? `خلّصت حصة اليوم. الجاية ${D.ar}.` : wk.rest ? 'اليوم راحة بالجدول، وتقدر تتمرن لو جسمك جاهز.' : wk.last ? `آخر حصة ${dayName(wk.last)}، ${ago(wk.last.t0)}.` : '<button class="lnk" data-a="first">أول مرة بالنادي؟</button>';
+  const note = live ? `عندك حصة مفتوحة: ${dayName(S.cur)}.` : wk.today && !S.pick ? `خلّصت حصة اليوم. الجاية ${D.ar}.` : wk.rest ? 'اليوم راحة بالجدول، وتقدر تتمرن لو جسمك جاهز.' : wk.last ? `آخر حصة ${dayName(wk.last)}، ${ago(wk.last.t0)}.` : '<button class="lnk" data-a="first">أول مرة بالنادي؟</button>', time = L.minutes(plan);
   view.innerHTML = `<div class="page"><section class="world hero w-${D.world}">${giant(D.ar)}<div class="stagehost" id="st"><div class="noimg" style="background-image:url(${thumb(D.ex[0].id, D.world)})"></div></div>
-    <div class="bar"><span class="brand">${ic('plate')}جولة</span>${share}<button class="chip" data-a="prog">${P.n} أيام</button><button class="icon" data-a="opts" aria-label="الإعدادات">${ic('gear')}</button></div>
+    <div class="bar"><span class="brand">${ic('plate')}جولة</span>${share}<button class="chip" data-a="prog">${num(P.n)} أيام</button><button class="icon" data-a="opts" aria-label="الإعدادات">${ic('gear')}</button></div>
     <div class="foot"><h1 class="subs">${D.sub.map(x => `<span>${x}</span>`).join('')}</h1>
-      <div class="facts"><div>${num(plan.filter(e => e.sets).length)}تمارين</div><div>${num(sets)}جولة</div><div>${num(L.minutes(plan))}دقيقة</div></div>
-      <button class="go" data-a="${live ? 'resume' : 'start'}">${live ? 'كمّل الحصة' : 'ابدأ الحصة'}</button><p class="when">${note}</p></div></section>
+      ${live ? '<button class="go" data-a="resume">كمّل الحصة</button>' : `<button class="go two" data-a="start"><span>ابدأ الحصة</span><span class="t">${num(time)}دقيقة</span></button>`}<p class="when">${note}</p></div></section>
    <div class="side">${deaf()}${install()}<section class="week"><div class="hd"><h2>أسبوعك</h2><span class="mute">${wk.done.size === P.n ? 'كمّلت الأسبوع' : `${num(wk.done.size)} من ${num(P.n)}`}</span></div>${bell(P, wk.done, D.key)}</section>
     <section class="wrap" style="padding-top:20px"><div class="hd"><h2>تمارين ${D.ar}</h2></div>
-     <div class="seg" role="group" aria-label="كم وقتك اليوم" style="margin:12px 0 6px">${opts.map((m, i) => `<button data-a="mins" data-v="${i ? m : 0}" aria-pressed="${(S.mins || opts[0]) === m}">${i ? `${num(m)} دقيقة` : 'الحصة كاملة'}</button>`).join('')}</div>
-     <p class="small mute">وقتك ضيق؟ اختر مدة، ونخلي الجولات الأهم ونشيل الباقي.</p>
-     <div>${plan.map(e => `<a class="row ${e.sets ? '' : 'cut'}" href="#${slug(e.id)}" style="text-decoration:none">${th(e.id, D.world)}<span><b>${EX[e.id].ar}</b><span class="en">${EX[e.id].en}</span></span><span class="rt">${range(e)}<small>${lastTop(e.id) || (EX[e.id].kind === 'c' ? 'أساسي' : 'عزل')}</small></span></a>`).join('')}</div>
+     <div class="seg" role="group" aria-label="كم وقتك اليوم" style="margin:14px 0 8px">${opts.map((m, i) => `<button data-a="mins" data-v="${i ? m : 0}" aria-pressed="${(S.mins || opts[0]) === m}">${i ? `${num(m)} دقيقة` : 'الحصة كاملة'}</button>`).join('')}</div>
+     ${S.mins && S.mins !== opts[0] ? '<p class="small mute">خلّينا الجولات الأهم، وشلنا الباقي.</p>' : ''}
+     <div>${plan.map(e => `<a class="row ${e.sets ? '' : 'cut'}" href="#${slug(e.id)}">${th(e.id, D.world)}<span><b>${EX[e.id].ar}</b><span class="en">${EX[e.id].en}</span></span><span class="rt">${range(e)}<small>${lastTop(e.id) || (EX[e.id].kind === 'c' ? 'أساسي' : 'عزل')}</small></span></a>`).join('')}</div>
     </section></div></div>`;
   const hi = {}; plan.forEach(e => { if (e.sets) for (const g in EX[e.id].vol) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, GROUPS[g].hi[m] * (EX[e.id].vol[g] >= 1 ? 1 : .42)); });
-  stage.mount($('#st'), { world: D.world, hi, spin: true, yaw: /^(pull|post)/.test(D.key) ? 196 : 20, margin: [.02, .02, .115, underFeet()] });
+  stage.mount($('#st'), { reveal: first(), world: D.world, hi, spin: true, yaw: /^(pull|post)/.test(D.key) ? 196 : 20, margin: [.02, .02, .115, underFeet()] });
 }
 // Share of the hero that the numbers and the button take, so the man stands just above them on any screen.
-const underFeet = () => Math.min(.5, ($('.hero .foot').offsetHeight - 74) / $('.hero').clientHeight);
+const underFeet = () => Math.min(.5, ($('.hero .foot').offsetHeight - 46) / $('.hero').clientHeight);
+let opened = 0; const first = () => !opened++; // the lights come up once, when the site opens
 const dayName = s => PROGS[s.p]?.days.find(d => d.key === s.d)?.ar || '';
 const bell = (P, done, sel, fresh) => `<div class="bell"><span class="col"></span>${P.days.map(d => `<button class="plate w-${d.world} ${done.has(d.key) ? 'done' : ''} ${fresh === d.key ? 'new' : ''}" data-a="pick" data-v="${d.key}" aria-pressed="${d.key === sel}"><span class="dot">${done.has(d.key) ? ic('check') : ''}</span>${d.ar}</button>`).join('')}<span class="end"></span></div>`;
 
@@ -82,40 +83,42 @@ const firstSheet = () => sheet('أول مرة بالنادي', `<div class="how"
 function welcome() {
   view.innerHTML = `<div class="page"><section class="world hero w-blue">${giant('جولة')}<div class="stagehost" id="st"><div class="noimg" style="background-image:url(${thumb('chest_press', 'blue')})"></div></div>
    <div class="bar"><span class="brand">${ic('plate')}جولة</span>${share}</div>
-   <div class="foot"><h1 class="subs" style="font-size:21px">كم يوم تقدر تتمرن بالأسبوع؟</h1><button class="go" data-a="setprog" data-v="4">${num(4)} أيام</button><button class="go" data-a="setprog" data-v="5" style="background:none;color:var(--wi);box-shadow:inset 0 0 0 2px var(--wi)">${num(5)} أيام</button><p class="when">لو ما تضمن خمسة كل أسبوع، خذ أربعة. تقدر تغيّره بأي وقت.</p>${early() ? `<p class="when">${early()}</p>` : ''}</div></section>
-   <div class="side">${inClaude ? install() : ''}<section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(36)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}" style="text-decoration:none">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
-  stage.mount($('#st'), { world: 'blue', hi: { chest: 1, upperChest: 1, quads: 1, abs: 1, biceps: 1, sideDelt: 1, lats: 1, glutes: 1, triceps: 1, hams: 1, calves: 1 }, spin: true, margin: [.02, .02, .13, underFeet()] });
+   <div class="foot"><h1 class="subs ask">كم يوم تقدر تتمرن بالأسبوع؟</h1><div class="grid2">${[4, 5].map(n => `<button class="go" data-a="setprog" data-v="${n}"><span class="t">${num(n)}أيام</span></button>`).join('')}</div><p class="when">لو ما تضمن خمسة كل أسبوع، خذ أربعة. تقدر تغيّره بأي وقت.</p>${early() ? `<p class="when">${early()}</p>` : ''}</div></section>
+   <div class="side">${inClaude ? install() : ''}<section class="wrap"><h2>كل تمرين قدامك</h2><p style="margin:10px 0 16px">${num(36)} تمرين بمجسّم يتحرك وتلفّه من أي زاوية. العضلة اللي تشتغل حمراء، والجزء اللي يتحرك من الجهاز ملوّن.</p>${['hack_squat', 'pulldown_neutral', 'pec_deck', 'preacher'].map(id => `<a class="row" href="#${slug(id)}">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span>${ic('fwd')}</a>`).join('')}</section></div></div>`;
+  stage.mount($('#st'), { reveal: first(), world: 'blue', hi: { chest: 1, upperChest: 1, quads: 1, abs: 1, biceps: 1, sideDelt: 1, lats: 1, glutes: 1, triceps: 1, hams: 1, calves: 1 }, spin: true, margin: [.02, .02, .13, underFeet()] });
 }
 
 /* --------------------------------------------------------- exercises */
 let group = null;
 function pageMoves() {
-  view.innerHTML = `<div class="page"><section class="world show w-white" style="height:min(58svh,520px)"><div class="stagehost" id="st"></div><div class="bar"><span class="brand">التمارين</span></div><div class="cue"><b>${group ? GROUPS[group].ar : 'المس أي عضلة'}</b></div><div class="ctl"><button class="chip" data-a="yaw" data-v="20" aria-pressed="false">قدّام</button><button class="chip" data-a="yaw" data-v="200" aria-pressed="false">ورا</button></div></section>
+  view.innerHTML = `<div class="page"><section class="world show w-white" style="height:min(58svh,520px)"><div class="stagehost" id="st"></div><div class="bar"><span class="brand">التمارين</span>${views([['قدّام', 20], ['ورا', 200]], 'margin:0')}</div><div class="cue"><b>${group ? GROUPS[group].ar : 'المس أي عضلة'}</b></div></section>
    <div class="side"><section class="wrap" style="padding-top:16px"><div class="pills" role="group" aria-label="العضلة"><button data-a="grp" data-v="" aria-pressed="${!group}">الكل</button>${Object.keys(GROUPS).map(g => `<button data-a="grp" data-v="${g}" aria-pressed="${g === group}">${GROUPS[g].ar}</button>`).join('')}</div><div id="list"></div></section></div></div>`;
-  listMoves(); stage.mount($('#st'), { world: 'white', hi: group ? GROUPS[group].hi : {}, hold: true, free: true, yaw: 22, margin: [.03, .03, .1, .2], onPick: m => { const g = PICK[m]; if (g) setGroup(g === group ? null : g); } });
+  listMoves(); stage.mount($('#st'), { world: 'white', hi: group ? GROUPS[group].hi : {}, hold: true, free: true, yaw: 22, margin: [.03, .03, .13, .15], onPick: m => { const g = PICK[m]; if (g) setGroup(g === group ? null : g); } });
   if (group && ['back', 'rdelt', 'tri', 'hams', 'glutes', 'calves', 'lowback'].includes(group)) stage.default.yaw(200);
 }
 function setGroup(g) { group = g; $$('.pills button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v || null) === g)); $('.cue b').textContent = g ? GROUPS[g].ar : 'المس أي عضلة'; stage.set({ hi: g ? GROUPS[g].hi : {} }); const b = $(`.pills [data-v="${g || ''}"]`); b?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); listMoves(); }
 function listMoves() {
   const ids = Object.keys(EX).filter(id => !group || (EX[id].vol[group] || 0) >= .5).sort((a, b) => group ? EX[b].vol[group] - EX[a].vol[group] : 0);
-  $('#list').innerHTML = ids.map(id => `<a class="row" href="#${slug(id)}" style="text-decoration:none">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span><span class="rt"><small>${Object.keys(EX[id].vol).filter(g => EX[id].vol[g] >= 1).map(g => GROUPS[g].ar).join('، ')}</small></span></a>`).join('');
+  $('#list').innerHTML = ids.map(id => `<a class="row" href="#${slug(id)}">${th(id, EX[id].world)}<span><b>${EX[id].ar}</b><span class="en">${EX[id].en}</span></span><span class="rt"><small>${Object.keys(EX[id].vol).filter(g => EX[id].vol[g] >= 1).map(g => GROUPS[g].ar).join('، ')}</small></span></a>`).join('');
 }
 
-const PH = ['', 'اعصر لحظة', 'ارجع ببطء وخذ نفس', ''];
 const cueFor = (id, p) => p === 0 ? `${EX[id].verb} وازفر` : p === 1 ? 'اعصر لحظة' : p === 2 ? 'ارجع ببطء' : p === 3 ? 'تمدّد زين' : '';
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const controls = () => `<div class="ctl"><button class="icon" data-a="play" aria-label="وقّف الحركة أو شغّلها">${ic(calm ? 'play' : 'pause')}</button><button class="chip" data-a="slow" aria-pressed="false">أبطأ</button>${[['قدّام', 12], ['جنب', 88], ['ورا', 168]].map(([t, y]) => `<button class="chip" data-a="yaw" data-v="${y}" aria-pressed="false">${t}</button>`).join('')}</div>`;
+const views = (l, st = '') => `<div class="views" role="group" aria-label="زاوية المجسّم"${st ? ` style="${st}"` : ''}>${l.map(([t, y]) => `<button data-a="yaw" data-v="${y}" aria-pressed="false">${t}</button>`).join('')}</div>`;
+const tempo = '<span class="tempo" aria-hidden="true"><i></i></span>', pace = el => r => el?.style.setProperty('--k', r.s.toFixed(3));
+const FLIP = new Set(['hack_squat', 'leg_press', 'goblet_squat', 'db_rdl']); // these start by going down
 const free = id => id.startsWith('db_') || id === 'goblet_squat' || id === 'bb_hip_thrust' || id === 'incline_curl';
 const keyLine = (id, w) => { const v = EX[id].vol, a = Object.keys(v).filter(g => v[g] >= 1).map(g => GROUPS[g].ar), b = Object.keys(v).filter(g => v[g] < 1).map(g => GROUPS[g].ar); return `<div class="key"><span><i></i>${a.join('، ')}</span>${b.length ? `<span class="two"><i></i>يساعد: ${b.join('، ')}</span>` : ''}${w && !free(id) ? `<span class="mv" style="--mv:${w === 'white' || w === 'yellow' ? '#1b3ea9' : '#f2b61c'}"><i></i>يتحرّك من الجهاز</span>` : ''}</div>`; };
-const howTo = id => { const x = EX[id]; return `<div class="how"><div><h3>قبل ما تبدأ</h3><ul>${x.set.map(t => `<li>${t}</li>`).join('')}</ul></div><div><h3>الحركة</h3><ol class="steps">${x.go.map(t => `<li>${t}</li>`).join('')}</ol></div><div><h3>انتبه من</h3><ul class="no">${x.no.map(t => `<li>${t}</li>`).join('')}</ul></div></div>`; };
+const howTo = id => { const x = EX[id]; return `<div class="how"><div><h3>قبل ما تبدأ</h3><ul>${x.set.map(t => `<li>${t}</li>`).join('')}</ul></div><div><h3>الحركة</h3><ol class="steps" id="go">${x.go.map(t => `<li>${t}</li>`).join('')}</ol></div><div><h3>انتبه من</h3><ul class="no">${x.no.map(t => `<li>${t}</li>`).join('')}</ul></div></div>`; };
 function pageMove(id) {
   const x = EX[id], w = worldOf(id), h = L.history(S.log, id);
-  view.innerHTML = `<div class="page"><section class="world show w-${w}"><div class="stagehost" id="st" role="img" aria-label="مجسّم متحرك لتمرين ${x.ar}، اسحبه عشان تلفّه"><div class="noimg" style="background-image:url(${thumb(id, w)})"></div></div><div class="bar"><button class="icon" data-a="back" aria-label="رجوع">${ic('back')}</button></div><div class="cue"><b id="cue"></b></div>${controls(id)}</section>
+  view.innerHTML = `<div class="page"><section class="world show w-${w}"><div class="stagehost" id="st" role="img" aria-label="مجسّم متحرك لتمرين ${x.ar}، اسحبه عشان تلفّه"><div class="noimg" style="background-image:url(${thumb(id, w)})"></div></div><div class="bar"><button class="icon" data-a="back" aria-label="رجوع">${ic('back')}</button>${views([['قدّام', 12], ['جنب', 88], ['ورا', 168]])}<button class="icon" data-a="play" aria-label="وقّف الحركة أو شغّلها">${ic(still.matches ? 'play' : 'pause')}</button></div><div class="cue"><b id="cue"></b>${tempo}</div></section>
    <div class="side"><section class="wrap"><div class="title"><h1>${x.ar}</h1><span class="en">${x.en}</span></div>${keyLine(id, w)}${howTo(id)}
     ${CLIPS[id] ? `<div class="box"><a class="btn wide" href="https://www.youtube.com/watch?v=${CLIPS[id][0]}" target="_blank" rel="noopener">${ic('play')}شاهد مدرّب يشرحه</a><p class="small mute" style="text-align:center;margin-top:6px">يوتيوب بالإنجليزي، قناة <span class="en">${CLIPS[id][1]}</span></p></div>` : ''}
-    <div class="box"><h3>لو الجهاز مشغول أو مو موجود</h3>${x.alt.map(a => `<a class="row" href="#${slug(a)}" style="text-decoration:none">${th(a, EX[a].world)}<span><b>${EX[a].ar}</b><span class="en">${EX[a].en}</span></span>${ic('fwd')}</a>`).join('')}</div>
+    <div class="box"><h3>لو الجهاز مشغول أو مو موجود</h3>${x.alt.map(a => `<a class="row" href="#${slug(a)}">${th(a, EX[a].world)}<span><b>${EX[a].ar}</b><span class="en">${EX[a].en}</span></span>${ic('fwd')}</a>`).join('')}</div>
     ${h.length ? `<div class="box"><h3>سجلك</h3>${h.length > 1 ? '<svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك بالتمرين"></svg><p class="small mute">أقصى وزن متوقع لعدّة وحدة، محسوب من جولاتك.</p>' : ''}${h.slice(-4).reverse().map(k => `<div class="opt"><span class="mute">${ago(k.t)}</span><span class="sets">${k.s.map(([a, b]) => `<span class="n">${nf(a)} × ${b}</span>`).join('')}</span></div>`).join('')}</div>` : ''}</section></div></div>`;
-  stage.mount($('#st'), { move: id, world: w, margin: [.05, .05, .1, .2], onPhase: p => { const c = $('#cue'); if (c) c.textContent = cueFor(id, p); } });
+  const H = $('.show').clientHeight || 500, go = $$('#go li'), flip = FLIP.has(id) ? 1 : 0;
+  stage.mount($('#st'), { move: id, world: w, margin: [.05, .05, Math.min(.2, 66 / H), Math.min(.26, 92 / H)], onTap: () => A.play(null, $('[data-a=play]')), onTick: pace($('.tempo i')),
+    onPhase: p => { const c = $('#cue'); if (c) c.textContent = cueFor(id, p); if (p < 0) return; go[0]?.parentNode.classList.add('live'); go.forEach((l, i) => l.classList.toggle('now', i === (p < 2 ? 0 : 1) ^ flip)); } });
   if (h.length > 1) chart($('#hx'), h.slice(-20).map(k => ({ x: k.t, y: L.best(k.s), l: ago(k.t) })));
 }
 
@@ -126,13 +129,13 @@ function pageProgress() {
   for (const g in GROUPS) { const r = any ? Math.min(1, (v[g] || 0) / (pv[g] || 1)) : (pv[g] || 0) / mx; if (r > 0) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, (.40 + .6 * r) * (GROUPS[g].hi[m] > .7 ? 1 : .8)); }
   const ids = [...new Set(S.log.flatMap(s => s.x.map(x => x.e)))].filter(id => EX[id]); if (!ids.includes(lift)) lift = ids[ids.length - 1] || null;
   const h = lift ? L.history(S.log, lift) : [], t = S.log.length, mins = S.log.reduce((a, s) => a + (s.t1 - s.t0) / 6e4, 0);
-  view.innerHTML = `<div class="page"><section class="world show w-black" style="height:min(60svh,540px)"><div class="stagehost" id="st"></div><div class="bar"><span class="brand">تقدّمي</span>${share}<button class="icon" data-a="opts" aria-label="الإعدادات">${ic('gear')}</button></div><div class="cue" style="padding-bottom:20px"><b>${any ? 'شغل عضلاتك آخر 7 أيام' : 'توزيع جدولك بالأسبوع'}</b></div></section>
-   <div class="side"><section class="wrap"><h2>${any ? 'جولاتك هذا الأسبوع' : 'جولات كل عضلة بالأسبوع'}</h2><p class="small mute" style="margin-top:6px">${any ? 'المنجز من المطلوب بجدولك. التمرين اللي يساعد العضلة ينحسب نص جولة.' : 'ابدأ أول حصة، وتمتلي هذي الأشرطة بالمنجز.'}</p>
-     <div class="vol">${Object.keys(GROUPS).filter(g => pv[g]).map(g => `<div><span>${GROUPS[g].ar}</span><span class="tr"><i style="width:${any ? Math.min(100, (v[g] || 0) / pv[g] * 100) : pv[g] / mx * 100}%"></i></span>${num(any ? `${half(v[g] || 0)}/${half(pv[g])}` : half(pv[g]))}</div>`).join('')}</div>
+  view.innerHTML = `<div class="page"><section class="world show w-black" style="height:min(60svh,540px)"><div class="stagehost" id="st"></div><div class="bar"><span class="brand">تقدّمي</span>${share}<button class="icon" data-a="opts" aria-label="الإعدادات">${ic('gear')}</button></div><div class="cue"><b>${any ? 'شغل عضلاتك آخر 7 أيام' : 'توزيع جدولك بالأسبوع'}</b></div></section>
+   <div class="side"><section class="wrap"><h2>${any ? 'جولاتك هذا الأسبوع' : 'جولات كل عضلة بالأسبوع'}</h2>${any ? '' : '<p class="small mute" style="margin-top:6px">ابدأ أول حصة، وتمتلي هذي الأشرطة بالمنجز.</p>'}
+     <div class="vol">${Object.keys(GROUPS).filter(g => pv[g]).map(g => `<div><span>${GROUPS[g].ar}</span>${num(any ? `${half(v[g] || 0)}<small> / ${half(pv[g])}</small>` : half(pv[g]))}<span class="tr"><i style="width:${any ? Math.min(100, (v[g] || 0) / pv[g] * 100) : pv[g] / mx * 100}%"></i></span></div>`).join('')}</div>
      ${t ? `<div class="box"><h2>من أول ما بدأت</h2><div class="stat" style="margin-top:12px"><div>${num(t)}حصة</div><div>${num(nf(mins / 60))}ساعة تمرين</div><div>${num(nf(S.log.reduce((a, s) => a + L.load(s), 0) / 1000))}طن مرفوع</div></div></div>` : ''}
      ${lift ? `<div class="box"><h2>قوتك بكل تمرين</h2><div class="pills" style="margin-top:10px">${ids.map(id => `<button data-a="lift" data-v="${id}" aria-pressed="${id === lift}">${EX[id].ar}</button>`).join('')}</div><svg class="chart" id="hx" role="img" aria-label="تطوّر قوتك" style="margin-top:12px"></svg><p class="small mute">أقصى وزن متوقع لعدّة وحدة (${unit()}).${L.stuck(S.log, lift) ? ' ثابت من ثلاث حصص: نزّل الوزن 10% حصة وحدة ثم ارجع تصاعدي.' : ''}</p></div>` : ''}
-     ${t ? `<div class="box"><h2>حصصك</h2>${S.log.slice(-30).reverse().map(s => { const d = PROGS[s.p]?.days.find(k => k.key === s.d); return `<button class="opt" data-a="sess" data-v="${esc(s.id)}"><span style="display:flex;gap:12px;align-items:center"><span class="w-${d?.world || 'black'}" style="width:16px;height:34px;border-radius:5px;background:var(--bg);box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)"></span><b>${d?.ar || ''}</b></span><span class="mute">${cnt(s.x.reduce((a, x) => a + x.s.length, 0), W.set)}، ${ago(s.t0)}</span></button>`; }).join('')}</div>` : ''}</section></div></div>`;
-  stage.mount($('#st'), { world: 'black', hi, spin: true, yaw: 20, margin: [.03, .03, .11, .13] });
+     ${t ? `<div class="box"><h2>حصصك</h2>${S.log.slice(-30).reverse().map(s => { const d = PROGS[s.p]?.days.find(k => k.key === s.d); return `<button class="opt" data-a="sess" data-v="${esc(s.id)}"><span style="display:flex;gap:12px;align-items:center"><span class="day w-${d?.world || 'black'}"></span><b>${d?.ar || ''}</b></span><span class="mute">${cnt(s.x.reduce((a, x) => a + x.s.length, 0), W.set)}، ${ago(s.t0)}</span></button>`; }).join('')}</div>` : ''}</section></div></div>`;
+  stage.mount($('#st'), { world: 'black', hi, spin: true, yaw: 20, margin: [.03, .03, .12, .15] });
   $('.pills [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (h.length) chart($('#hx'), h.slice(-24).map(k => ({ x: k.t, y: L.best(k.s), l: ago(k.t) })));
 }
@@ -151,63 +154,71 @@ function fixDone(v, del) {
 }
 
 /* ------------------------------------------------------------ player */
-let ac = null, tick = 0, wl = null, shown = '';
+let tick = 0, wl = null, shown = '', fresh = -1; // fresh: the set that was just written down
 const cx = () => S.cur.x[S.cur.i];
 function startSession() {
   const D = day(), full = L.planOf(prog().n, D.key, S.swap), plan = L.squeeze(full, S.mins && S.mins < L.minutes(full) ? S.mins : 0).filter(e => e.sets);
   S.cur = { t0: Date.now(), p: prog().n, d: D.key, w: D.world, i: 0, x: plan.map(e => ({ e: e.id, n: e.sets, lo: e.lo, hi: e.hi, s: [] })), rest: null, edit: null, in: null }; S.pick = null; S.mins = 0; put(); plan.forEach(e => { new Image().src = thumb(e.id, D.world); }); location.hash = 'session';
 }
 function openPlayer() {
-  const c = S.cur; player.hidden = false; document.body.style.overflow = 'hidden'; shown = ''; if (!c.x[c.i]) c.i = 0;
-  player.innerHTML = `<section class="world pstage w-${c.w}"><div class="stagehost" id="pst"><div class="noimg"></div></div><div class="bar" style="min-height:48px"><button class="icon" data-a="leave" aria-label="اطلع من الحصة">${ic('x')}</button><button class="brand" data-a="all" style="margin-inline:auto">${dayName(c)}<span class="small" style="font-family:inherit;opacity:.8;font-size:17px" id="nx"></span></button><span class="chip" style="padding:0 12px"><span class="n" id="clk" style="font-size:19px"></span></span></div><div class="prog" id="prg"></div><div class="cue"><b id="pcue"></b></div>${controls()}</section><section class="panel" id="pnl"></section>`;
+  const c = S.cur; player.hidden = false; document.body.classList.add('lifting'); document.body.style.overflow = 'hidden'; shown = ''; fresh = -1; if (!c.x[c.i]) c.i = 0;
+  player.innerHTML = `<section class="world pstage w-${c.w}"><i class="shade"></i><div class="stagehost" id="pst"><div class="noimg"></div></div><div class="bar"><button class="icon" data-a="leave" aria-label="اطلع من الحصة">${ic('x')}</button><button class="name" data-a="all" aria-label="تمارين ${dayName(c)}">${dayName(c)}<span class="n" id="nx"></span></button><span class="chip" aria-label="وقت الحصة"><span class="n" id="clk"></span></span></div><div class="prog" id="prg"></div><div class="count" aria-hidden="true"><span class="n" id="rt"></span></div><div class="cue"><b id="pcue"></b>${tempo}</div></section><section class="panel w-${c.w}" id="pnl"></section>`;
   drawPlayer(); clearInterval(tick); tick = setInterval(beat, 250); beat(); try { navigator.wakeLock?.request('screen').then(x => { wl = x; }, () => {}); } catch {}
 }
 const nextOpen = () => { const c = S.cur; for (let k = 0; k < c.x.length; k++) { const j = (c.i + k) % c.x.length; if (c.x[j].s.length < c.x[j].n) return j; } return -1; };
+const dose = ([a, b]) => num(`${nf(a)} × ${b}`);
+// One slot for each set. Grey: what he did last time. Coloured: done now, and a tap corrects it.
+const slots = (c, x, k, last) => `<div class="slots low" role="group" aria-label="الجولات">${Array.from({ length: Math.max(x.n, x.s.length, k + 1) }, (_, q) => x.s[q] ? `<button class="slot done w-${c.w} ${c.edit === q ? 'now' : ''} ${q === fresh ? 'pop' : ''}" data-a="edit" data-v="${q}" aria-label="عدّل الجولة ${q + 1}">${dose(x.s[q])}</button>` : `<span class="slot ${q === k ? 'now' : ''}">${last?.[q] ? dose(last[q]) : num(q + 1)}</span>`).join('')}</div>`;
+const foot = `<div class="pfoot"><button data-a="busy">${ic('swap')}الجهاز مشغول</button><button data-a="how">شرح التمرين</button></div>`;
 function drawPlayer() {
-  const c = S.cur, x = cx(), E = EX[x.e], k = c.edit ?? x.s.length; $('#nx').textContent = `${c.i + 1}/${c.x.length}`;
+  const c = S.cur, x = cx(), E = EX[x.e], k = c.edit ?? x.s.length, next = !!c.rest && !x.s.length, st = $('.pstage', player); $('#nx').textContent = `${c.i + 1}/${c.x.length}`;
   $('#prg').innerHTML = c.x.map((y, j) => `<button data-a="jump" data-v="${j}" ${j === c.i ? 'aria-current="true"' : ''} aria-label="${EX[y.e].ar}">${Array.from({ length: y.n }, (_, q) => `<i class="${q < y.s.length ? 'f' : ''}"></i>`).join('')}</button>`).join('');
-  if (shown !== x.e) { shown = x.e; const el = $('#pst'); $('.noimg', el).style.backgroundImage = `url(${thumb(x.e, c.w)})`;
-    const H = el.clientHeight || 400; stage.mount(el, { move: x.e, world: c.w, free: true, margin: [.03, .03, Math.min(.3, 84 / H), Math.min(.32, 118 / H)], loose: 1.04, onPhase: p => { const q = $('#pcue'); if (q) q.textContent = cueFor(x.e, p); } }); $$('.ctl [data-a=slow]', player).forEach(b => b.setAttribute('aria-pressed', false)); }
-  if (c.rest) return drawRest();
+  // Resting: the lights go down and the man waits. A new exercise stays half lit, so its machine can be seen on the way to it.
+  st.classList.toggle('dim', !!c.rest); st.classList.toggle('next', next); const mood = { light: c.rest ? next ? .74 : .17 : 1, park: !!c.rest && !next };
+  if (shown !== x.e) { shown = x.e; const el = $('#pst'), H = el.clientHeight || 440; $('.noimg', el).style.backgroundImage = `url(${thumb(x.e, c.w)})`;
+    stage.mount(el, { move: x.e, world: c.w, free: true, margin: [.03, .03, Math.min(.30, 90 / H), Math.min(.28, ($('.pstage .cue').offsetHeight || 22) / H + .02)], loose: 1.13, ...mood, onTap: () => stage.default.toggle(), onTick: pace($('.pstage .tempo i')), onPhase: p => { const q = $('#pcue'); if (q) q.textContent = cueFor(x.e, p); } });
+  } else stage.set(mood);
+  tintBar(); if (c.rest) return drawRest();
   const sg = L.suggest(S.log, x.e, x.n, x.lo, x.hi, stepOf(x.e)), prev = x.s[x.s.length - 1];
   if (!c.in || c.in.k !== `${c.i}.${k}`) c.in = { k: `${c.i}.${k}`, w: c.edit != null ? x.s[k][0] : prev ? prev[0] : sg.w, r: c.edit != null ? x.s[k][1] : prev && sg.first ? Math.max(x.lo, prev[1]) : sg.reps[k] ?? x.lo };
-  const tip = c.edit != null ? '' : x.s.length ? '' : sg.first ? E.start || `اختر وزن تقدر عليه ${cnt(Math.round((x.lo + x.hi) / 2), W.rep)} ويبقى لك عدّة أو عدّتين.` : sg.back ? 'رجعت بعد انقطاع، فخففنا الوزن. ترجع لأوزانك خلال حصة أو حصتين.' : sg.up ? `آخر مرة كمّلت كل الجولات، زدنا لك الوزن.` : sg.down ? 'خففنا الوزن عشان ترجع للمدى المطلوب.' : `آخر مرة ${sg.last.map(([a, b]) => `<span class="n" style="font-size:18px">${nf(a)}×${b}</span>`).join(' و ')}. زد عدّة لو قدرت.`;
+  const tip = c.edit != null || x.s.length ? '' : sg.first ? E.start || `اختر وزن تقدر عليه ${cnt(Math.round((x.lo + x.hi) / 2), W.rep)} ويبقى لك عدّة أو عدّتين.` : sg.back ? 'رجعت بعد انقطاع، فخففنا الوزن. ترجع لأوزانك خلال حصة أو حصتين.' : sg.up ? 'كمّلت كل الجولات آخر مرة، فزدنا الوزن.' : sg.down ? 'خففنا الوزن عشان ترجع للمدى المطلوب.' : 'بالرمادي أرقامك آخر مرة. زد عدّة لو قدرت.';
   const warm = !x.s.length && c.edit == null && E.kind === 'c' && c.in.w > 0 && c.x.slice(0, c.i).every(y => EX[y.e].kind !== 'c' || !Object.keys(EX[y.e].vol).some(g => E.vol[g] >= 1 && EX[y.e].vol[g] >= .5)) ? `إحماء: ${num(nf(Math.round(c.in.w * .5 / 2.5) * 2.5))} ${unit()} × ${num(8)}، ثم ${num(nf(Math.round(c.in.w * .75 / 2.5) * 2.5))} × ${num(4)}.` : '';
-  $('#pnl').innerHTML = `<div class="pn"><b>${E.ar}</b><span class="en">${E.en}</span></div><div class="setline"><b>${c.edit != null ? `تعديل الجولة ${num(k + 1)}` : k >= x.n ? 'جولة إضافية' : `الجولة ${num(k + 1)} من ${num(x.n)}`}</b><span class="mute">الهدف <span class="n" style="font-size:19px;color:var(--ink)">${x.lo}–${x.hi}</span>${E.side ? ' لكل يد' : ''}</span></div>
-   ${x.s.length ? `<div class="sets">${x.s.map(([a, b], q) => `<button data-a="edit" data-v="${q}" class="${c.edit === q ? 'now' : ''}" aria-label="عدّل الجولة ${q + 1}"><span class="n">${nf(a)} × ${b}</span></button>`).join('')}</div>` : tip || warm ? `<div>${tip ? `<p class="tip"><span>${tip}</span></p>` : ''}${warm ? `<p class="tip mute"><span>${warm}</span></p>` : ''}</div>` : ''}
-   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', 'العدّات', c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" value="${v == null ? '' : nf(v)}" placeholder="0"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
-   <button class="setok" data-a="done">${ic('check')}${c.edit != null ? 'احفظ التعديل' : 'تمّت الجولة'}</button>
-   <div class="pfoot">${c.edit != null ? `<button data-a="delset">${ic('x')}احذف الجولة</button><button data-a="noedit">إلغاء</button>` : `<button data-a="busy">${ic('swap')}الجهاز مشغول</button><button data-a="how">شرح التمرين</button>`}</div>`;
+  $('#pnl').innerHTML = `<header class="pn"><b>${E.ar}</b><span class="en">${E.en}</span></header>
+   ${tip || warm ? `<div>${tip ? `<p class="tip">${tip}</p>` : ''}${warm ? `<p class="tip">${warm}</p>` : ''}</div>` : ''}${slots(c, x, k, sg.last)}
+   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', `العدّات ${num(`${x.lo}–${x.hi}`)}${E.side ? ' لكل يد' : ''}`, c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" value="${v == null ? '' : nf(v)}" placeholder="0"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
+   <button class="setok" data-a="done">${ic('check')}<span>${c.edit != null ? `احفظ الجولة ${num(k + 1)}` : k >= x.n ? 'سجّل جولة إضافية' : `تمّت الجولة ${num(k + 1)} من ${num(x.n)}`}</span></button>
+   ${c.edit != null ? `<div class="pfoot"><button data-a="delset">${ic('x')}احذف الجولة</button><button data-a="noedit">إلغاء</button></div>` : foot}`;
 }
 function drawRest() {
-  const c = S.cur, x = cx(), E = EX[x.e], fresh = !x.s.length, C = 2 * Math.PI * 59;
-  $('#pnl').innerHTML = `<div class="rest"><div class="ring"><svg viewBox="0 0 132 132"><circle class="t" cx="66" cy="66" r="59"/><circle class="r" id="rg" cx="66" cy="66" r="59" stroke-dasharray="${C}"/></svg><span class="n" id="rt"></span></div>
-    <div style="display:grid;gap:12px"><div><b style="font-size:19px">راحة</b><p class="mute">${fresh ? 'غيّر الجهاز' : `بعدها الجولة ${num(x.s.length + 1)} من ${num(x.n)}`}</p></div><div class="btns"><button class="btn" data-a="more">${num('+15')}</button><button class="btn main" data-a="skip">ابدأ الآن</button></div></div></div>
-   ${fresh ? `<div class="pn"><b>${E.ar}</b><span class="en">${E.en}</span></div><div class="how" style="margin:0"><ul>${E.set.map(t => `<li>${t}</li>`).join('')}</ul></div>` : `<div class="how" style="margin:0"><ul class="no">${E.no.map(t => `<li>${t}</li>`).join('')}</ul></div><div class="sets">${x.s.map(([a, b], q) => `<button data-a="edit" data-v="${q}"><span class="n">${nf(a)} × ${b}</span></button>`).join('')}</div>`}
-   <div class="pfoot"><button data-a="busy">${ic('swap')}الجهاز مشغول</button><button data-a="how">شرح التمرين</button></div>`; beat();
+  const c = S.cur, x = cx(), E = EX[x.e], next = !x.s.length;
+  $('#pnl').innerHTML = `<i class="drain w-${c.w}" id="rg"></i>${next ? `<header class="pn"><span class="mute">راحة، والتمرين الجاي</span><b>${E.ar}</b><span class="en">${E.en}</span></header><ul>${E.set.map(t => `<li>${t}</li>`).join('')}</ul>` : `<header class="pn"><b>راحة</b><span class="mute">بعدها الجولة ${num(x.s.length + 1)} من ${num(x.n)}</span></header><ul class="no">${E.no.map(t => `<li>${t}</li>`).join('')}</ul>${slots(c, x, -1, L.history(S.log, x.e).pop()?.s)}`}
+   <div class="btns ${next ? 'low' : ''}"><button class="btn" data-a="more" aria-label="زد الراحة 15 ثانية">${num('+15')}</button><button class="btn main" data-a="skip">ابدأ الآن</button></div>${foot}`; fresh = -1; beat();
 }
 function beat() {
   const c = S.cur; if (!c || player.hidden) return; const k = $('#clk'); if (k) k.textContent = mmss((Date.now() - c.t0) / 1000);
-  if (!c.rest) return; const left = (c.rest.end - Date.now()) / 1000, rt = $('#rt'), rg = $('#rg');
-  if (left <= 0) { c.rest = null; put(); ring(); drawPlayer(); const p = $('#pnl'); p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); return; }
-  if (rt) { rt.textContent = mmss(Math.ceil(left)); rg.style.strokeDashoffset = (2 * Math.PI * 59) * (1 - Math.min(1, left / c.rest.dur)); }
+  if (!c.rest) return; const left = (c.rest.end - Date.now()) / 1000, rt = $('#rt');
+  if (left <= 0) { c.rest = null; put(); ring(); buzz([180, 90, 180]); drawPlayer(); stage.flash(); const p = $('#pnl'); p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); return; }
+  const s = Math.ceil(left); if (s <= 3 && rt?.dataset.s !== String(s)) { rt.dataset.s = s; count(); if (!still.matches) rt.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  if (rt) { rt.textContent = mmss(s); $('#rg')?.style.setProperty('--k', Math.min(1, left / c.rest.dur)); }
 }
-function wakeAudio() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {} /* never stops the music that is playing */ try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch {} }
-function ring() { try { navigator.vibrate?.([180, 90, 180]); } catch {} if (!S.opt.sound || !ac) return; try { const t = ac.currentTime + .02; [0, .22, .44].forEach((d, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.5, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + (i === 2 ? .5 : .18)); o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + .6); }); } catch {} }
+let bare = null; // the exercise he confirmed doing without any weight
 let quiet = 0; // a double tap on «done» must not press what appears under the finger
 const clean = v => { const n = parseFloat(digits(v)); return Number.isFinite(n) ? Math.min(n, 999) : 0; };
 function finishSet() {
   const c = S.cur, x = cx(), w = clean($('#in-w').value), r = Math.round(clean($('#in-r').value)); if (!r) { toast('اكتب كم عدّة سوّيت.'); $('#in-r').focus(); return; }
+  if (!w && !EX[x.e].start && bare !== x.e) { bare = x.e; toast('اكتب الوزن. ولو بدون وزن اضغط مرة ثانية.'); $('#in-w').focus(); return; }
   if (c.edit != null) { x.s[c.edit] = [w, r]; c.edit = null; c.in = null; put(); drawPlayer(); return; }
-  quiet = Date.now() + 320; x.s.push([w, r]); c.in = null; c.last = Date.now(); const j = nextOpen(); if (j < 0) { put(); return finish(); }
+  quiet = Date.now() + 320; clank(); buzz(18); x.s.push([w, r]); fresh = x.s.length - 1; c.in = null; c.last = Date.now(); const j = nextOpen(); if (j < 0) { put(); return finish(); }
   const dur = Math.round(REST[EX[x.e].kind] * (S.opt.rest || 1)); c.i = j; c.rest = { end: Date.now() + dur * 1000, dur }; put(); drawPlayer();
 }
 function tidy() { // a session forgotten open is saved as it stands
   const c = S.cur; if (!c || Date.now() - (c.last || c.t0) < 5 * 36e5) return; const x = c.x.filter(y => y.s.length).map(y => ({ e: y.e, s: y.s })); S.cur = null;
   if (x.length) { const s = { id: 's' + c.t0, t0: c.t0, t1: c.last || c.t0 + 36e5, p: c.p, d: c.d, x, u: Date.now() }; S.log.push(s); S.log.sort((a, b) => a.t0 - b.t0); save(s.id); } else put();
 }
-function shutPlayer() { clearInterval(tick); wl?.release?.().catch?.(() => {}); wl = null; player.hidden = true; player.innerHTML = ''; document.body.style.overflow = ''; }
+function shutPlayer() { clearInterval(tick); wl?.release?.().catch?.(() => {}); wl = null; player.hidden = true; player.innerHTML = ''; document.body.classList.remove('lifting'); document.body.style.overflow = ''; }
 function closePlayer() { if (location.hash === '#session') location.replace('#today'); else { shutPlayer(); route(); } }
+// Numbers climb to their value while the plate slides onto the bar.
+function climb(root) { if (still.matches) return; $$('[data-up]', root).forEach(e => { const to = +e.dataset.up, t0 = performance.now() + 420; e.textContent = 0; const f = t => { if (!e.isConnected) return; const k = Math.max(0, Math.min(1, (t - t0) / 1100)); e.textContent = nf(k < 1 ? Math.round(to * (1 - (1 - k) ** 3)) : to); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }); setTimeout(() => { clank(1.2); buzz(30); }, 900); }
 function finish() {
   const c = S.cur, x = c.x.filter(y => y.s.length).map(y => ({ e: y.e, s: y.s })); clearInterval(tick); S.cur = null;
   if (!x.length) { put(); closePlayer(); return; }
@@ -215,11 +226,11 @@ function finish() {
   const P = PROGS[c.p], wk = L.week(S.log, c.p), pr = L.records(S.log, s), sets = x.reduce((a, y) => a + y.s.length, 0); stage.unmount();
   const hi = {}; x.forEach(y => { for (const g in EX[y.e].vol) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, GROUPS[g].hi[m] * (EX[y.e].vol[g] >= 1 ? 1 : .42)); });
   player.innerHTML = `<section class="world fin w-${c.w}"><h1>${wk.full ? 'كمّلت الأسبوع' : 'كفو عليك'}</h1><p class="when">${wk.full ? 'كل الأوزان على البار.' : `ركّبت وزن ${dayName(s)} على البار.`}</p>${bell(P, wk.done, null, c.d)}
-    <div class="facts"><div>${num(Math.max(1, Math.round((s.t1 - s.t0) / 6e4)))}دقيقة</div><div>${num(sets)}جولة</div><div>${num(nf(L.load(s)))}${unit()} مرفوعة</div></div>
+    <div class="facts">${[[Math.max(1, Math.round((s.t1 - s.t0) / 6e4)), 'دقيقة'], [sets, 'جولة'], [L.load(s), `${unit()} مرفوعة`]].map(([n, t]) => `<div><span class="n" data-up="${n}">${nf(n)}</span>${t}</div>`).join('')}</div>
     <div class="finman"><div class="stagehost" id="fst"></div></div>
-    ${pr.length ? `<div class="prs"><h2>أرقام جديدة</h2>${pr.map(id => { const b = x.find(y => y.e === id).s.reduce((a, q) => L.e1rm(...q) > L.e1rm(...a) ? q : a); return `<div class="opt" style="border-color:var(--wl)"><span>${EX[id].ar}</span><span class="n" style="font-size:22px">${nf(b[0])} × ${b[1]}</span></div>`; }).join('')}</div>` : ''}
+    ${pr.length ? `<div class="prs"><h2>أرقام جديدة</h2>${pr.map(id => { const b = x.find(y => y.e === id).s.reduce((a, q) => L.e1rm(...q) > L.e1rm(...a) ? q : a); return `<div class="opt"><span>${EX[id].ar}</span>${dose(b)}</div>`; }).join('')}</div>` : ''}
     ${volatile() ? '<div class="prs"><p style="font-size:16px;line-height:1.6">متصفحك يمسح سجلك إذا انقفل. انسخه الآن والصقه بالملاحظات، وترجعه من الإعدادات.</p><button class="btn wide" data-a="copy" style="margin-top:10px">انسخ سجلي</button></div>' : ''}
-    <div class="finend"><button class="go" data-a="closefin">تم</button></div></section>`; stage.mount($('#fst'), { win: true, world: c.w, hi, yaw: 0, hold: true, frame: [.80, 1.86], margin: [.02, .02, .03, .0] }); $$('.fin .plate').forEach(b => { b.disabled = true; });
+    <div class="finend"><button class="go" data-a="closefin">تم</button></div></section>`; climb(player); stage.mount($('#fst'), { win: true, reveal: true, world: c.w, hi, yaw: 0, hold: true, frame: [.80, 1.86], margin: [.02, .02, .03, .0] }); $$('.fin .plate').forEach(b => { b.disabled = true; });
 }
 
 /* ----------------------------------------------------------- dialogs */
@@ -228,7 +239,7 @@ let dl = null;
 function options() {
   sheet('الإعدادات', `<div><h3>جدولك</h3>${seg('setprog', [[4, '4 أيام'], [5, '5 أيام']], S.prog)}<p class="small mute" style="margin-top:6px">${S.prog === 4 ? 'أمامي وخلفي: كل عضلة مرتين بالأسبوع.' : 'دفع، سحب، سفلي، علوي، سفلي.'}</p></div>
    <div><h3>الراحة بين الجولات</h3>${seg('optrest', [[.75, 'أقصر'], [1, 'عادية'], [1.25, 'أطول']], S.opt.rest)}</div><div><h3>وحدة الوزن</h3>${seg('optunit', [['كجم', 'كيلو'], ['رطل', 'رطل']], S.opt.unit)}</div>
-   <button class="opt" role="switch" aria-checked="${!!S.opt.sound}" data-a="optsound"><span>صوت نهاية الراحة</span><span class="sw"></span></button>
+   <button class="opt" role="switch" aria-checked="${!!S.opt.sound}" data-a="optsound"><span>الأصوات</span><span class="sw"></span></button>
    ${Object.keys(S.swap).length ? `<button class="btn" data-a="unswap">رجّع التمارين الأصلية</button>` : ''}
    <div><h3>بياناتك</h3><p class="small mute">${synced() ? 'محفوظة بحسابك، وما يشوفها أحد غيرك.' : volatile() ? 'متصفحك يمسح سجلك إذا انقفل. انسخ نسخة احتياطية بعد كل حصة.' : !inClaude && !installed && apple ? 'محفوظة بهذا المتصفح. لو بتضيف الموقع للشاشة الرئيسية، انسخ نسخة واسترجعها هناك.' : 'محفوظة على هذا الجهاز فقط. انسخ نسخة احتياطية كل فترة.'}</p><div class="btns" style="margin-top:10px"><button class="btn" data-a="copy">انسخ نسخة احتياطية</button>${dl ? '<button class="btn" data-a="dlfile">نزّلها كملف</button>' : ''}<button class="btn" data-a="paste">استرجع نسخة</button></div>${inClaude ? '' : '<button class="btn" data-a="wipe" style="margin-top:10px;background:none;color:var(--mute);padding:0">امسح كل بياناتي</button>'}</div>`);
 }
@@ -239,14 +250,18 @@ function busySheet() {
 }
 
 /* ------------------------------------------------------------ events */
+const studio = () => $('#player:not([hidden]) .world') || $('#view .world');
+// The new colour spreads from what was pressed.
+const flood = (b, fn) => { const k = b.getBoundingClientRect(); mark(studio()); change(() => { fn(); mark(studio()); }, { x: k.left + k.width / 2, y: k.top + k.height / 2 }); };
+const again = () => { const y = scrollY; mark(studio()); change(() => { route(); scrollTo(0, y); mark(studio()); }); };
 const A = {
-  prog: options, opts: options, first: firstSheet, close: closeSheet, start() { wakeAudio(); startSession(); }, resume() { wakeAudio(); location.hash = 'session'; },
-  setprog(v) { S.prog = +v; S.pick = null; S.mins = 0; save(); if (!$('#sheet').hidden) options(); route(); }, pick(v) { S.pick = v; S.mins = 0; put(); const y = scrollY; route(); scrollTo(0, y); $(`.plate[data-v="${v}"]`)?.focus({ preventScroll: true }); }, mins(v) { S.mins = +v; put(); const y = scrollY; route(); scrollTo(0, y); },
-  back() { history.length > 1 && been > 1 ? history.back() : (location.hash = '#today'); }, grp: v => setGroup(v || null), lift(v) { lift = v; const y = scrollY; route(); scrollTo(0, y); }, sess: sessionSheet, fix: fixSheet, fixok: v => fixDone(v), fixdel: v => fixDone(v, 1),
+  prog: options, opts: options, first: firstSheet, close: closeSheet, start() { wakeAudio(); buzz(18); startSession(); }, resume() { wakeAudio(); location.hash = 'session'; },
+  setprog(v, b) { S.prog = +v; S.pick = null; S.mins = 0; save(); if (!$('#sheet').hidden) { options(); return route(); } buzz(12); flood(b, () => { route(); scrollTo(0, 0); }); }, pick(v, b, e) { S.pick = v; S.mins = 0; put(); clank(.5); buzz(12); const y = scrollY; flood(b, () => { route(); scrollTo(0, y); $(`.plate[data-v="${v}"]`)?.focus({ preventScroll: true }); }); }, mins(v) { S.mins = +v; put(); again(); },
+  back() { history.length > 1 && been > 1 ? history.back() : (location.hash = '#today'); }, grp: v => setGroup(v || null), lift(v) { lift = v; again(); }, sess: sessionSheet, fix: fixSheet, fixok: v => fixDone(v), fixdel: v => fixDone(v, 1),
   delsess(v, b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'متأكد؟ اضغط مرة ثانية'; return; } S.log = S.log.filter(s => s.id !== v); S.dead[v] = Date.now(); save(v); closeSheet(); route(); },
-  play(v, b) { b.innerHTML = ic(stage.default.toggle() ? 'pause' : 'play'); }, slow(v, b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); stage.set({ speed: on ? .45 : 1 }); },
+  play(v, b) { const on = stage.default.toggle(); if (b) b.innerHTML = ic(on ? 'pause' : 'play'); },
   yaw(v, b) { const on = b.getAttribute('aria-pressed') === 'true'; $$('[data-a=yaw]', b.parentNode).forEach(k => k.setAttribute('aria-pressed', false)); if (on) stage.default.reset(); else { b.setAttribute('aria-pressed', true); stage.default.yaw(+v); } },
-  inc(v) { bump(v, 1); }, dec(v) { bump(v, -1); }, done() { wakeAudio(); finishSet(); }, edit(v) { const c = S.cur; c.edit = c.edit === +v ? null : +v; c.rest = null; c.in = null; put(); drawPlayer(); }, noedit() { S.cur.edit = null; S.cur.in = null; drawPlayer(); }, delset() { const c = S.cur; cx().s.splice(c.edit, 1); c.edit = null; c.in = null; put(); drawPlayer(); },
+  inc(v) { bump(v, 1); buzz(6); }, dec(v) { bump(v, -1); buzz(6); }, done() { wakeAudio(); finishSet(); }, edit(v) { const c = S.cur; c.edit = c.edit === +v ? null : +v; c.rest = null; c.in = null; put(); drawPlayer(); }, noedit() { S.cur.edit = null; S.cur.in = null; drawPlayer(); }, delset() { const c = S.cur; cx().s.splice(c.edit, 1); c.edit = null; c.in = null; put(); drawPlayer(); },
   all: allSheet, jump(v) { closeSheet(); const c = S.cur; c.i = +v; if (!$('#pst')) return; c.edit = null; c.in = null; put(); drawPlayer(); }, more() { const r = S.cur.rest; if (r) { r.end += 15000; r.dur = Math.max(r.dur, (r.end - Date.now()) / 1000); put(); beat(); } }, skip() { S.cur.rest = null; put(); drawPlayer(); },
   busy: busySheet, keep(v, b) { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); },
   later() { const c = S.cur, [x] = c.x.splice(c.i, 1); c.x.push(x); c.i = 0; c.i = nextOpen(); c.in = null; put(); closeSheet(); drawPlayer(); },
@@ -272,7 +287,7 @@ function toUnit(v) {
 }
 const stepOf = id => EX[id].inc * (S.opt.unit === 'رطل' ? 2 : 1);
 function bump(f, d) { const c = S.cur, i = $('#in-' + f), st = f === 'w' ? stepOf(cx().e) : 1, v = Math.max(f === 'r' ? 1 : 0, Math.round((clean(i.value) + d * st) * 100) / 100); i.value = nf(v); c.in[f] = v; put(); }
-document.addEventListener('click', e => { if (Date.now() < quiet) return; const b = e.target.closest('[data-a]'); if (e.target.id === 'sheet') return closeSheet(); if (!b || b.disabled) return; const a = b.dataset.a; if (a in A) A[a](b.dataset.v, b); else foodAct(a, b.dataset.v, b); });
+document.addEventListener('click', e => { if (Date.now() < quiet) return; const b = e.target.closest('[data-a]'); if (e.target.id === 'sheet') return closeSheet(); if (!b || b.disabled) return; const a = b.dataset.a; if (a in A) A[a](b.dataset.v, b, e); else foodAct(a, b.dataset.v, b); });
 document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f && S.cur?.in) { S.cur.in[f] = clean(e.target.value); put(); } else foodInput(e); });
 document.addEventListener('focusin', e => { if (e.target.matches?.('.st input,.fld input')) setTimeout(() => e.target.select?.(), 0); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheet').hidden) closeSheet(); } if (e.key === 'Enter' && e.target.matches?.('.st input')) { e.preventDefault(); e.target.blur(); } });
@@ -281,7 +296,8 @@ let rz = 0; addEventListener('resize', () => { clearTimeout(rz); fitGiant(); rz 
 
 /* ------------------------------------------------------------ router */
 let been = 0; const tops = {}; let where = '';
-const tintBar = () => { const m = $('meta[name=theme-color]'), w = $('#player:not([hidden]) .world') || $('#view .world'); if (m && w) m.content = getComputedStyle(w).getPropertyValue('--bg').trim(); };
+const dusk = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .40 + 3).toString(16).padStart(2, '0')).join('');
+const tintBar = () => { const m = $('meta[name=theme-color]'), w = studio(); if (m && w) { const c = getComputedStyle(w).getPropertyValue('--bg').trim(); m.content = w.classList.contains('dim') && c[0] === '#' ? dusk(c) : c; } };
 export function route(stay) {
   const h = location.hash.slice(1) || 'today'; if (h === 'session') { if (S.cur) { if (player.hidden) openPlayer(); tintBar(); } else if (player.hidden) location.replace('#today'); return; }
   if (!player.hidden) shutPlayer();
@@ -291,17 +307,29 @@ export function route(stay) {
   if (!same) scrollTo(0, id ? 0 : tops[h] || 0);
   fitGiant(); tintBar();
 }
-addEventListener('hashchange', () => { been++; closeSheet(); route(); });
+try { history.scrollRestoration = 'manual'; } catch {} // each page remembers its own place
+let swiped = false; addEventListener('popstate', e => { swiped = !!e.hasUAVisualTransition; }); // the phone already showed its own back animation
+let pressed = null; document.addEventListener('click', e => { pressed = e.target.closest('a.row')?.querySelector('.th') || null; }, true);
+addEventListener('hashchange', () => {
+  been++; closeSheet(); const from = where, to = location.hash.slice(1) || 'today', tap = pressed?.isConnected ? pressed : null; pressed = null; mark(tap || studio());
+  const swipe = swiped; swiped = false; const go = () => {
+    route(); const home = !tap && from.startsWith('x-') && !to.startsWith('x-') ? $(`#view a[href="#${from}"] .th`) : null, b = home?.getBoundingClientRect(), near = b && b.bottom > 0 && b.top < innerHeight - 70;
+    if (tap || near) grow(); mark(near ? home : studio());
+  };
+  if (swipe) { go(); mark(null); } else change(go);
+});
 function boot(d) { if (d?.S && !had) Object.assign(S, d.S); been = 1; tidy(); route(); if (d?.open && S.cur) location.hash = 'session'; stage.start(); cloud(() => { if (player.hidden) route(); }); if (inClaude) window.claude.use?.('downloads').then(x => { dl = x; }, () => {}); else alone(); }
 // On its own address: a real download, storage the browser is asked to keep, and files kept for use without a connection.
 function alone() {
   dl = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } };
   navigator.storage?.persist?.().catch(() => {}); if (!('serviceWorker' in navigator) || !$('link[rel=manifest]')) return;
-  const sw = navigator.serviceWorker, live = !!sw.controller; let done = false, reg = null, seen = Date.now();
-  const swap = () => { const w = reg?.waiting; if (w && live && player.hidden && $('#sheet').hidden) w.postMessage('go'); };
-  sw.addEventListener('controllerchange', () => { if (live && !done) { done = true; location.reload(); } });
-  sw.register('sw.js').then(x => { reg = x; swap(); x.addEventListener('updatefound', () => x.installing?.addEventListener('statechange', swap)); }, () => {});
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; swap(); if (Date.now() - seen > 36e5) { seen = Date.now(); reg?.update().catch(() => {}); } });
+  const sw = navigator.serviceWorker, live = !!sw.controller; let done = false, reg = null, seen = Date.now(), busy = false; addEventListener('pointerdown', () => { busy = true; }, true); // never swaps under a finger
+  const swap = () => { const w = reg?.waiting; if (w && live && !busy && player.hidden && $('#sheet').hidden) w.postMessage('go'); };
+  sw.addEventListener('controllerchange', () => { if (live && !done) { done = true; try { sessionStorage.setItem('fresh', 1); } catch {} location.reload(); } });
+  try { if (sessionStorage.getItem('fresh')) { sessionStorage.removeItem('fresh'); setTimeout(() => toast('وصلك آخر تحديث، وسجلك مثل ما هو.'), 1600); } } catch {}
+  const watch = () => reg.installing?.addEventListener('statechange', swap);
+  sw.register('sw.js').then(x => { reg = x; swap(); watch(); x.addEventListener('updatefound', watch); if (live) x.update().catch(() => {}); }, () => {});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; busy = false; swap(); if (Date.now() - seen > 36e5) { seen = Date.now(); reg?.update().catch(() => {}); } });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)), open: !player.hidden }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);

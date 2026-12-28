@@ -60,7 +60,9 @@ def('incline_press', {
   cam: { yaw: 34, pitch: 9 }, hi: { upperChest: 1, chest: .6, frontDelt: .6, triceps: .5 },
   root: [0, 0.53, 0.10], pitch: -34,
   k() { const R = rotX(this.pitch * RAD), S = add(this.root, dir(R, [0, 0.473, 0])); return { R, S, t: dir(R, [0, 1, 0]), n: dir(R, [0, 0, 1]) }; },
-  grip(s) { const { S, t, n } = this.k(); const p = add(S, add(mul(t, lerp(-0.085, 0.03, s)), mul(n, lerp(0.125, 0.635, s)))); p[0] = lerp(0.30, 0.225, s); return p; },
+  line(s) { const { S, t, n } = this.k(); return add(S, add(mul(t, lerp(-0.085, 0.03, s)), mul(n, lerp(0.125, 0.635, s)))); },
+  grip(s) { // the handle is on a rigid lever, so the hand follows its arc
+    const c = this.piv(), o = this.line(0), q = this.line(s), l = Math.hypot(o[1] - c[1], o[2] - c[2]), y = q[1] - c[1], z = q[2] - c[2], h = Math.hypot(y, z); return [lerp(0.30, 0.225, s), c[1] + y / h * l, c[2] + z / h * l]; },
   piv() { const { t, S, n } = this.k(); return add(S, add(mul(t, 0.80), mul(n, 0.30))); },
   build(g) {
     feet(g, 0.26, -0.80, 0.58); seat(g, 0.43, 0.17, 0.34, 0.36); const at = back(g, this.root, this.pitch, { h: 0.78, lo: 0.04 });
@@ -346,15 +348,15 @@ def('leg_press', {
 
 def('hip_thrust', {
   cam: { yaw: 74, pitch: 12 }, hi: { glutes: 1, hams: .5, quads: .3 },
-  Q: [0, 0.475, -0.44], piv: [0, 0.20, 0.94],
+  Q: [0, 0.475, -0.44], piv: [0, 0.90, 0.80], // here the pad stays on the hips from bottom to top
   body(s) { const p = lerp(-56, -91, s), R = rotX(p * RAD), c = [0, 0.345, -0.118]; return { p, R, root: sub(this.Q, dir(R, c)) }; },
   build(g) {
     feet(g, 0.36, -0.72, 1.02); g.mat('frame').beam([-0.36, 0.05, -0.62], [0.36, 0.05, -0.62], 0.08, 0.05); g.beam([-0.36, 0.05, 0.96], [0.36, 0.05, 0.96], 0.08, 0.05); 
     g.mat('pad').box([0, 0.40, -0.505], [0.62, 0.15, 0.17], 0.045, rotX(-20 * RAD)); g.mat('dark').box([0, 0.33, -0.53], [0.52, 0.02, 0.13], 0.005, rotX(-20 * RAD)); g.mat('frame'); both(s => g.beam([s * 0.22, 0.05, -0.62], [s * 0.22, 0.33, -0.53], 0.06, 0.06, 0.01, [0, 0, 1]));
     g.mat('dark').box([0, 0.034, 0.46], [0.64, 0.035, 0.42], 0.010); g.mat('grip').box([0, 0.053, 0.46], [0.57, 0.008, 0.36], 0.003); g.mat('frame').beam([-0.36, 0.03, 0.46], [0.36, 0.03, 0.46], 0.07, 0.03);
-    both(s => g.beam([s * 0.36, 0.05, 0.94], [s * 0.36, 0.20, 0.94], 0.06, 0.06, 0.01, [0, 0, 1])); g.mat('dark'); both(s => g.tube([s * 0.34, 0.20, 0.94], [s * 0.42, 0.20, 0.94], 0.045, 20));
-    const b = this.body(0), P = this.padAt(b), l = len(sub(P, this.piv)); this.l = l;
-    g.part(1).mat('move'); both(s => { g.beam([s * 0.385, 0, 0], [s * 0.385, 0, l + 0.02], 0.045, 0.062); g.mat('grip').bar([[s * 0.385, 0, l + 0.015], [s * 0.385, 0.075, l + 0.045], [s * 0.295, 0.075, l + 0.045]], 0.0155, 0.03); g.mat('steel').tube([s * 0.40, 0, l * 0.36], [s * 0.58, 0, l * 0.36], 0.022); g.mat('plate').disc([s * 0.45, 0, l * 0.36], [1, 0, 0], 0.185, 0.045); g.disc([s * 0.505, 0, l * 0.36], [1, 0, 0], 0.185, 0.045); g.mat('move'); });
+    both(s => { g.beam([s * 0.36, 0.05, 0.98], [s * 0.36, 0.92, 0.80], 0.055, 0.075, 0.012, [0, 0, 1]); g.beam([s * 0.36, 0.05, 0.50], [s * 0.36, 0.52, 0.885], 0.045, 0.055, 0.01, [0, 0, 1]); }); g.beam([-0.36, 0.90, 0.80], [0.36, 0.90, 0.80], 0.055, 0.055); g.mat('dark'); both(s => g.tube([s * 0.34, 0.90, 0.80], [s * 0.42, 0.90, 0.80], 0.045, 20));
+    const l = len(sub(this.padAt(this.body(0.25)), this.piv)); this.l = l;
+    g.part(1).mat('move'); both(s => { g.beam([s * 0.385, 0, 0], [s * 0.385, 0, l + 0.02], 0.045, 0.062); g.mat('grip').bar([[s * 0.385, 0, l + 0.015], [s * 0.385, 0.075, l + 0.045], [s * 0.295, 0.075, l + 0.045]], 0.0155, 0.03); g.mat('steel').tube([s * 0.40, 0, l * 0.16], [s * 0.58, 0, l * 0.16], 0.022); g.mat('plate').disc([s * 0.45, 0, l * 0.16], [1, 0, 0], 0.185, 0.045); g.disc([s * 0.505, 0, l * 0.16], [1, 0, 0], 0.185, 0.045); g.mat('move'); });
     g.mat('steel').tube([-0.385, 0, l], [0.385, 0, l], 0.016); g.mat('pad').roller([-0.24, 0, l], [0.24, 0, l], 0.062);
   },
   padAt(b) { return add(b.root, dir(b.R, [0, -0.005, 0.158])); },
@@ -365,7 +367,7 @@ def('hip_thrust', {
   }
 });
 
-def('back_extension', {
+def('back_extension', { closed: true,
   cam: { yaw: 70, pitch: 8 }, hi: { lowerBack: 1, glutes: .7, hams: .6 },
   H: [0, 0.93, 0.14], a: 45,
   build(g) {

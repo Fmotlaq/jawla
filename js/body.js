@@ -433,17 +433,23 @@ const smin = (ds, k) => { let s = 0; for (const d of ds) s += Math.exp(-d / k); 
 const cap = (p, a, b, r, r2 = r) => { const ab = sub(b, a), ap = sub(p, a), t = clamp(dot(ap, ab) / dot(ab, ab), 0, 1); return len(mad(ap, ab, -t)) - lerp(r, r2, t); };
 const rbox = (p, c, h, r) => { const q = [Math.abs(p[0] - c[0]) - h[0] + r, Math.abs(p[1] - c[1]) - h[1] + r, Math.abs(p[2] - c[2]) - h[2] + r]; return Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(q[0], q[1], q[2]), 0) - r; };
 const ell = (p, c, r) => { const q = [(p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]], k0 = len(q), k1 = len([q[0] / r[0], q[1] / r[1], q[2] / r[2]]) || 1e-5; return k0 * (k0 - 1) / k1; };
-export function buildFist(h = 0.0052) {
+// grip: true = wrapped around a handle, false = a closed fist
+export function buildFist(h = 0.0052, grip = true) {
+  const bones = [[0.0305, 0.98], [0.0100, 1.04], [-0.0105, 1.00], [-0.0300, 0.88]]; // four fingers: place across the hand, length
   const f = (x, y, z) => {
-    const p = [x, y, z], d = [rbox(p, [0, -0.044, -0.004], [0.040, 0.044, 0.0145], 0.013), ell(p, [0, 0, 0], [0.026, 0.026, 0.019])];
-    for (let i = 0; i < 4; i++) {
-      const u = 0.031 - i * 0.0205, k = [1, 1.04, 1, 0.9][i], a = [u, -0.084, -0.004], b = [u * 0.97, -0.078 - 0.036 * k, 0.018], c = [u * 0.94, -0.090, 0.046], e = [u * 0.92, -0.066, 0.036];
-      d.push(cap(p, a, b, 0.0112, 0.0105), cap(p, b, c, 0.0103, 0.0098), cap(p, c, e, 0.0098, 0.0088));
+    const p = [x, y, z], palm = [ell(p, [0, 0.002, 0], [0.0258, 0.034, 0.0200]), ell(p, [0.021, -0.036, 0.006], [0.020, 0.032, 0.0135]), ell(p, [-0.021, -0.042, 0.004], [0.0165, 0.034, 0.0130])], fing = [];
+    for (const [u, k] of bones) {
+      const a = [u, -0.081 + Math.abs(u - 0.006) * 0.10, -0.0055];
+      palm.push(cap(p, [u * 0.40, -0.012, -0.0025], a, 0.0125, 0.0122));
+      const b = grip ? [u * 0.98, -0.081 - 0.034 * k, 0.0165] : [u * 0.98, -0.080 - 0.030 * k, 0.0125], c = grip ? [u * 0.95, -0.093, 0.0450] : [u * 0.95, -0.095, 0.0345], e = grip ? [u * 0.93, -0.067, 0.0365] : [u * 0.93, -0.066, 0.0255];
+      fing.push(smin([cap(p, a, b, 0.0118, 0.0104), cap(p, b, c, 0.0104, 0.0094), cap(p, c, e, 0.0094, 0.0084)], 0.0022));
     }
-    d.push(cap(p, [0.034, -0.022, 0.008], [0.046, -0.054, 0.034], 0.0145, 0.0122), cap(p, [0.046, -0.054, 0.034], [0.026, -0.078, 0.057], 0.0118, 0.0098));
-    return smin(d, 0.0034);
+    const t = grip ? [[0.028, -0.018, 0.006], [0.0445, -0.049, 0.027], [0.041, -0.069, 0.0475], [0.021, -0.083, 0.0575]] : [[0.028, -0.018, 0.006], [0.0435, -0.050, 0.024], [0.0375, -0.073, 0.0395], [0.0135, -0.086, 0.0455]];
+    const thumb = smin([cap(p, t[0], t[1], 0.0150, 0.0122), cap(p, t[1], t[2], 0.0120, 0.0108), cap(p, t[2], t[3], 0.0108, 0.0090)], 0.0026);
+    if (!grip) palm.push(ell(p, [0.004, -0.078, 0.013], [0.034, 0.018, 0.016]));
+    return smin([smin(palm, 0.0042), smin(fing, 0.0011), thumb], 0.0026);
   };
-  return surfaceNets(f, [-0.07, -0.145, -0.045], [0.075, 0.045, 0.085], h, 3);
+  return surfaceNets(f, [-0.07, -0.145, -0.045], [0.075, 0.075, 0.085], h, 3);
 }
 export function buildShoe(h = 0.0072) {
   const sole = p => { const a = [0.0, -0.036], b = [0.005, 0.120], q = [p[0], p[2]], ab = [b[0] - a[0], b[1] - a[1]], t = clamp(((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2), 0, 1); const r = lerp(0.034, 0.047, smooth(t)) - 0.006 * Math.sin(t * Math.PI); const d2 = Math.hypot(q[0] - a[0] - ab[0] * t, (q[1] - a[1] - ab[1] * t) * (t >= 1 ? 0.62 : 1)) - r; const dy = Math.abs(p[1] + 0.079) - 0.013; return Math.min(Math.max(d2, dy), 0) + Math.hypot(Math.max(d2, 0), Math.max(dy, 0)) - 0.003; };
@@ -478,5 +484,5 @@ export function unpack(d) {
     idx.set(t, o); for (let j = 0; j < 6; j += 3) { idx[o + 6 + j] = map[t[j]]; idx[o + 7 + j] = map[t[j + 2]]; idx[o + 8 + j] = map[t[j + 1]]; } o += 12;
   }
   const rigid = m => { const pos = undelta(m.p), t = m.t, idx = new Uint32Array(t.length); let l = 0; for (let i = 0; i < t.length; i += 3) { const a = l + t[i]; idx[i] = a; idx[i + 1] = a + t[i + 1]; idx[i + 2] = a + t[i + 2]; l = a; } return { pos, idx, nor: smoothNormals(pos, idx) }; };
-  return { skin: { pos: P3, idx }, fist: rigid(d.fist), shoe: rigid(d.shoe) };
+  return { skin: { pos: P3, idx }, fist: rigid(d.fist), hand: rigid(d.hand || d.fist), shoe: rigid(d.shoe) };
 }
