@@ -82,7 +82,7 @@ export function mount(el, opts) {
   host = el; if (!gl) { start().then(ok => { if (ok && host === el) { lit = 0; attach(); } else if (!ok) { el.classList.add('no3d'); if (!el.querySelector('.noimg')) el.closest('.show,.finman')?.classList.add('flat'); } }); return api; }
   attach(); return api;
 }
-const take = opts => { o = Object.assign({ world: 'blue', speed: 1 }, opts); view = null; yawTo = null; clock = 0; wait = null; phase = -1; glide = 0; };
+const take = opts => { stir = performance.now(); o = Object.assign({ world: 'blue', speed: 1 }, opts); view = null; yawTo = null; clock = 0; wait = null; phase = -1; glide = 0; };
 function attach() {
   if (canvas.parentNode !== host) host.prepend(canvas);
   bind(host); size.observe(host); see.observe(host); seen = true; load(); draw(); host.classList.add('live'); wake();
@@ -109,9 +109,12 @@ function refit() {
   if (o.move) framed = fit(o.move, { yaw: view.home, pitch: view.hp, aspect: asp, margin: m, loose: o.loose || 1.2 });
   else { const [y0, y1] = o.frame || [-.015, 1.845], fov = 24, H = y1 - y0, k = 1 - m[2] - m[3], d = Math.max(H / (2 * Math.tan(fov * Math.PI / 360) * k), (o.win ? 1.06 : 1.0) / (2 * Math.tan(fov * Math.PI / 360) * asp * (1 - m[0] - m[1]))), full = 2 * d * Math.tan(fov * Math.PI / 360); framed = { fov, dist: d, target: [0, (y0 + y1) / 2 + full * (m[2] - m[3]) / 2, 0] }; }
 }
+// To save the battery: never more than 90 pictures a second, and 30 when nobody has touched the phone for a while.
+let stir = 0; const REST = 2e4; addEventListener('pointerdown', () => { stir = performance.now(); }, { capture: true, passive: true });
 function frame(t) {
   raf = 0; if (!host || !gl || !seen || document.hidden) return;
-  tune((t - last) / 1000); const dt = Math.min(.05, (t - last) / 1000 || 0), g = goal(); last = t;
+  const easygoing = t - stir > REST && !drag && !glide && !wait && yawTo == null && lit === goal(); if (t - last < (easygoing ? 30 : 10)) { raf = requestAnimationFrame(frame); return; }
+  if (!easygoing) tune((t - last) / 1000); const dt = Math.min(.05, (t - last) / 1000 || 0), g = goal(); last = t;
   if (still.matches) lit = g; else if (lit !== g) { const sp = wait ? 7.5 : lit > 1 ? 1.35 : g < lit ? 1.9 : 1.25; lit = g > lit ? Math.min(g, lit + dt * sp) : Math.max(g, lit - dt * sp); }
   if (wait && lit <= 0) { take(wait); load(); }
   if (!o.paused && o.seek == null && !parked()) clock += dt * o.speed;
