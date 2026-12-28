@@ -5,6 +5,8 @@ export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const ic = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 export const num = (x, c = '') => `<span class="n ${c}">${x}</span>`;
+// Plain words with their numbers set in the number font.
+export const rich = t => esc(t).replace(/\d[\d,.]*\d|\d/g, m => num(m));
 export const nf = x => { const r = Math.round(x * 10) / 10; return r >= 1000 ? r.toLocaleString('en-US') : String(r); };
 // Weights keep their quarters: 6.25 stays 6.25.
 export const wt = x => { const r = Math.round(x * 100) / 100; return r >= 1000 ? r.toLocaleString('en-US') : String(r); };
@@ -16,6 +18,8 @@ export const digits = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 
 export const today = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 export function ago(t) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(t); d1.setHours(0, 0, 0, 0); const n = Math.round((d0 - d1) / 864e5); return n <= 0 ? 'اليوم' : n === 1 ? 'أمس' : n < 7 ? DAYS[d1.getDay()] : `${d1.getDate()}/${d1.getMonth() + 1}`; }
+const DATE = (() => { try { return new Intl.DateTimeFormat('ar-u-nu-latn-ca-gregory', { day: 'numeric', month: 'long' }); } catch { return null; } })();
+export const dated = t => DATE ? DATE.format(new Date(t)) : `${new Date(t).getDate()}/${new Date(t).getMonth() + 1}`;
 export const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const unit = () => S.opt.unit;
 let tt = 0; export function toast(m) { const t = $('#toast'); t.innerHTML = `<span>${esc(m)}</span>`; clearTimeout(tt); tt = setTimeout(() => { t.innerHTML = ''; }, 2600); }
