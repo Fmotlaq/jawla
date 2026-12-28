@@ -49,17 +49,27 @@ export function target(q) {
 }
 export const sum = items => items.reduce((a, [id, , g]) => { const x = FOODS[id]; a.p += x.p * g / 100; a.c += x.c * g / 100; a.f += x.f * g / 100; a.k += x.k * g / 100; return a; }, { p: 0, c: 0, f: 0, k: 0 });
 
-// Choose grams so the whole day lands on the target. Same food in lunch and dinner stays the same amount.
+// Light things that join the standard menu, one at a time, when the plates alone cannot carry the calories.
+const EXTRA = [['الفطور', 'honey', 'sweet', 20], ['الفطور', 'milk', 'milk', 250], ['الغدا', 'banana', 'carb', 100], ['العشا', 'dates', 'carb', 40], ['الفطور', 'peanut', 'fat', 15]];
+const energy = m => m.reduce((a, x) => a + x.s.k, 0);
 export function build(q, t) {
-  const menu = (q.menu && q.menu.length === q.n ? q.menu : MENU[q.n].map(m => [m[0], m[1], m[2].map(i => i.slice())])).map(m => [m[0], m[1], m[2].map(i => i.slice())]);
-  const vars = []; menu.forEach((m, mi) => m[2].forEach(it => { const twin = vars.find(v => v.id === it[0] && v.role === it[1] && mi >= 2 && v.mi >= 2 && mi < 4); if (twin) twin.items.push(it); else vars.push({ id: it[0], role: it[1], mi, items: [it], g0: clampStep(it[0], it[2]) }); }));
+  const own = q.menu && q.menu.length === q.n, menu = (own ? q.menu : MENU[q.n]).map(m => [m[0], m[1], m[2].map(i => i.slice())]); let out = weigh(menu, t);
+  if (!own) for (const [name, id, role, g] of EXTRA) { if (energy(out) >= t.k * .975) break; const m = menu.find(x => x[0] === name); if (!m || m[2].some(i => i[0] === id)) continue; m[2].push([id, role, g]); out = weigh(menu, t); }
+  return out;
+}
+// Choose grams so the whole day lands on the target. Same food in lunch and dinner stays the same amount.
+function weigh(from, t) {
+  const roomy = Math.min(1.6, Math.max(1, t.k / 2800)), most = id => id === 'egg' ? FOODS.egg.max : Math.floor(FOODS[id].max * roomy / FOODS[id].step) * FOODS[id].step; // a big eater gets bigger plates
+  const clampStep = (id, g) => { const x = FOODS[id]; return Math.min(most(id), Math.max(x.min, Math.round(g / x.step) * x.step)); };
+  const menu = from.map(m => [m[0], m[1], m[2].map(i => i.slice())]), main = i => menu[i][0] === 'الغدا' || menu[i][0] === 'العشا';
+  const vars = []; menu.forEach((m, mi) => m[2].forEach(it => { const twin = vars.find(v => v.id === it[0] && v.role === it[1] && main(mi) && main(v.mi)); if (twin) twin.items.push(it); else vars.push({ id: it[0], role: it[1], mi, items: [it], g0: clampStep(it[0], it[2]) }); }));
   const base = sum(vars.flatMap(v => v.items.map(() => [v.id, 0, v.g0]))), kx = t.k / Math.max(1, base.k);
   vars.forEach(v => { v.g0 = clampStep(v.id, v.g0 * (v.role === 'sweet' ? 1 : kx)); v.g = v.g0; });
   const cost = () => { const s = { p: 0, c: 0, f: 0, k: 0 }; let reg = 0; for (const v of vars) { const x = FOODS[v.id], g = v.g * v.items.length / 100; s.p += x.p * g; s.f += x.f * g; s.k += x.k * g; reg += ((v.g - v.g0) / v.g0) ** 2; } const dp = (s.p - t.p) / t.p, dk = (s.k - t.k) / t.k, df = (s.f - t.f) / t.f; return (dp < 0 ? 60 : 26) * dp * dp + 70 * dk * dk + 5 * df * df + .012 * reg; };
   let cur = cost();
   for (let n = 0; n < 200; n++) {
     let bestC = cur, mv = null;
-    const tryIt = moves => { const old = moves.map(([v]) => v.g); for (const [v, d] of moves) { const x = FOODS[v.id]; v.g = Math.min(x.max, Math.max(x.min, +(v.g + d * x.step).toFixed(1))); } const c = cost(); if (c < bestC - 1e-9) { bestC = c; mv = moves.map(([v]) => [v, v.g]); } moves.forEach(([v], i) => { v.g = old[i]; }); };
+    const tryIt = moves => { const old = moves.map(([v]) => v.g); for (const [v, d] of moves) { const x = FOODS[v.id]; v.g = Math.min(most(v.id), Math.max(x.min, +(v.g + d * x.step).toFixed(1))); } const c = cost(); if (c < bestC - 1e-9) { bestC = c; mv = moves.map(([v]) => [v, v.g]); } moves.forEach(([v], i) => { v.g = old[i]; }); };
     for (const v of vars) for (const d of [1, -1, 3, -3]) tryIt([[v, d]]);
     for (const a of vars) for (const b of vars) if (a !== b) for (const [i, j] of [[1, -1], [1, 1], [2, -1], [1, -2]]) tryIt([[a, i], [b, j]]);
     if (!mv) break; mv.forEach(([v, g]) => { v.g = g; }); cur = bestC;
@@ -67,7 +77,6 @@ export function build(q, t) {
   vars.forEach(v => v.items.forEach(it => { it[2] = v.g; }));
   return menu.map(([name, when, items]) => ({ name, when, items, s: sum(items) }));
 }
-const clampStep = (id, g) => { const x = FOODS[id]; return Math.min(x.max, Math.max(x.min, Math.round(g / x.step) * x.step)); };
 
 // What to buy and cook for a batch. Cooked weight -> raw weight.
 const RAW = { chicken: ['صدور دجاج نيئة', 1 / .72], thigh: ['أوراك دجاج نيئة بدون جلد وعظم', 1 / .72], beef: ['لحم مفروم نيء', 1 / .73], fish: ['فيليه سمك نيء', 1 / .78], shrimp: ['روبيان نيء مقشّر', 1 / .8], rice: ['رز ناشف', 1 / 2.8], pasta: ['مكرونة ناشفة', 1 / 2.3], potato: ['بطاطس نيئة', 1.12], lentil: ['عدس ناشف', 1 / 2.6] };

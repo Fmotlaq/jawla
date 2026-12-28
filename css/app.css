@@ -197,7 +197,7 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 .dlg{background:var(--sheet);width:100%;max-width:560px;max-height:88dvh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 16px calc(20px + var(--safeb));display:grid;gap:16px;animation:up .34s var(--ease)}
 @keyframes up{from{transform:translateY(60px)}}
 .dlg .hd{align-items:center}.dlg .hd h2{font-size:26px}.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid var(--line);width:100%;text-align:start;padding:8px 0}
-.opt:last-child{border:0}
+.opt:last-child{border:0}.opt[aria-current]>span:first-child{color:var(--red);font-weight:600}
 .sw{width:54px;height:32px;border-radius:16px;background:var(--well2);position:relative;flex:none;transition:background .2s}.sw::after{content:"";position:absolute;top:4px;inset-inline-start:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-start .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 [aria-checked=true] .sw{background:var(--good)}[aria-checked=true] .sw::after{inset-inline-start:26px}
 #toast{position:fixed;z-index:80;inset-inline:16px;bottom:calc(84px + var(--safeb));display:grid;justify-items:center;pointer-events:none}
