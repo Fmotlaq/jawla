@@ -45,6 +45,33 @@ def('flat_press', {
     return { pose, W: solve(pose), parts: [IDENT, aim(this.piv, [0, q[1], q[2]])], flex: { triceps: s }, trace: q };
   }
 });
+// Seated back extension: hips against the low pad, a roller across the shoulder blades on one arm that turns beside the hip. The stack stands at his side.
+def('back_machine', { closed: true,
+  cam: { yaw: 108, pitch: 12 }, hi: { lowerBack: 1 },
+  root: [0, 0.605, 0], P: [0, 0.610, 0.015], r: 0.060, slope: 25, foot: [0.13, 0.150, 0.50],
+  body(s) {
+    const a = this.slope * RAD, pose = { root: { pos: this.root, pitch: lerp(36, -8, s) }, spine: { flex: lerp(9, -4, s) }, neck: { flex: lerp(-9, 5, s) }, legs: { sole: this.foot, toe: [0.12, Math.sin(a), Math.cos(a)], up: [0, Math.cos(a), -Math.sin(a)], pole: [0.15, 0.8, 1] } };
+    const C = solve(pose)[B.chest], cross_ = (x, y, z) => ({ grip: pt(C, [x, y, z]), gripAbs: true, thumb: dir(C, [0, 1, 0.12]), pole: [0.55, -1, 0.35], prot: 14, noAuto: true, wrist: 6 }); pose.armL = cross_(-0.088, 0.078, 0.150); pose.armR = cross_(0.088, 0.050, 0.118);
+    return { pose, roll: pt(C, [0, 0.10, -0.096 - this.r + 0.010]) };
+  },
+  build(g) {
+    const [, y, z] = this.P, X = -0.36, W = -0.86, a = this.slope * RAD, c = this.body(0).roll, l = this.l = Math.hypot(c[1] - y, c[2] - z);
+    tower(g, 0, { x: W, R: rotY(90 * RAD), liftPart: 2, h: 1.56 });
+    g.mat('frame').beam([W, 0.035, -0.36], [W, 0.035, 0.40], 0.10, 0.05); g.beam([W, 0.05, -0.02], [0, 0.05, -0.02], 0.09, 0.06); g.beam([0, 0.05, -0.38], [0, 0.05, 0.66], 0.08, 0.06); g.beam([-0.25, 0.035, -0.38], [0.25, 0.035, -0.38], 0.08, 0.05); g.beam([-0.25, 0.035, 0.66], [0.25, 0.035, 0.66], 0.08, 0.05);
+    seat(g, 0.50, 0.06, 0.36, 0.38);
+    g.mat('frame').beam([0, 0.05, -0.30], [0, 0.80, -0.30], 0.07, 0.09, 0.012, [0, 0, 1]); g.beam([0, 0.765, -0.30], [0, 0.765, -0.20], 0.09, 0.07); g.mat('pad').box([0, 0.765, -0.179], [0.34, 0.165, 0.075], 0.032); g.mat('dark').box([0, 0.765, -0.222], [0.24, 0.12, 0.018], 0.005);
+    // foot plate on its own post
+    const f = this.foot, up = [0, Math.cos(a), -Math.sin(a)], al = [0, Math.sin(a), Math.cos(a)], F = k => add(add([0, f[1], f[2]], mul(al, 0.055)), mul(up, k)), T0 = rotX(-a); g.mat('dark').box(F(-0.014), [0.48, 0.028, 0.32], 0.008, T0); g.mat('grip').box(F(0.001), [0.42, 0.006, 0.27], 0.002, T0); g.mat('frame').beam([0, 0.05, 0.60], F(-0.03), 0.07, 0.07);
+    // what carries the arm's axle, on the side of the stack
+    g.beam([X - 0.075, 0.05, z], [X - 0.075, y + 0.05, z], 0.075, 0.085, 0.012, [0, 0, 1]); g.beam([W, y, z], [X - 0.06, y, z], 0.06, 0.07); g.mat('dark').tube([X - 0.12, y, z], [X + 0.035, y, z], 0.030, 20);
+    g.part(1).mat('move').beam([X, -0.03, 0], [X, l * 0.62, -0.030], 0.048, 0.070, 0.012, [0, 0, 1]); g.beam([X, l * 0.60, -0.030], [X, l + 0.012, 0], 0.048, 0.062, 0.012, [0, 0, 1]); g.mat('steel').tube([X - 0.03, 0, 0], [X + 0.035, 0, 0], 0.050, 22); g.tube([X, l, 0], [0.27, l, 0], 0.016); g.mat('pad').roller([-0.29, l, 0], [0.262, l, 0], this.r); g.mat('dark').tube([0.262, l, 0], [0.272, l, 0], this.r * 0.72, 22);
+    g.cable(3);
+  },
+  at(s) {
+    const { pose, roll: c } = this.body(s), [, y, z] = this.P, up = 0.30 * s, W = -0.86;
+    return { pose, parts: [IDENT, chain(T(...this.P), rotX(Math.atan2(c[2] - z, c[1] - y))), T(0, up, 0), span([W, 0.12 + 13 * 0.036 + 0.1 + up, 0], [W, 1.52, 0])], flex: {}, trace: c };
+  }
+});
 def('db_incline_press', {
   cam: { yaw: 50, pitch: 9 }, hi: { upperChest: 1, chest: .62, frontDelt: .36, triceps: .36 },
   root: [0, 0.545, 0.05], pitch: -56,

@@ -99,7 +99,11 @@ export const EX = {
   back_extension: X('مدّ أسفل الظهر', 'Back extension', 'i', 5, 'black', { lowback: 1, glutes: .5, hams: .5 },
     ['خلّ حافة المسند تحت عظم الحوض عشان تنحني براحتك.', 'ثبّت كعبك تحت البكرات، ويدينك على صدرك.'],
     ['اطلع لين يصير جسمك خط واحد ووقّف.', 'انزل ببطء وظهرك مستقيم.'],
-    ['الرفع أعلى من خط الجسم.', 'النزول بسرعة.'], ['db_rdl'], 'اطلع', { start: 'ابدأ بوزن جسمك فقط. إذا كمّلت كل الجولات، امسك طارة على صدرك.' }),
+    ['الرفع أعلى من خط الجسم.', 'النزول بسرعة.'], ['back_machine', 'db_rdl'], 'اطلع', { start: 'ابدأ بوزن جسمك فقط. إذا كمّلت كل الجولات، امسك طارة على صدرك.' }),
+  back_machine: X('مدّ أسفل الظهر جالس بالجهاز', 'Seated back extension machine', 'i', 5, 'black', { lowback: 1 },
+    ['ألصق حوضك بالمسند الصغير وراك، وثبّت رجولك وركبتك مثنية شوي.', 'خلّ البكرة على لوح كتفك، ويدينك على صدرك.'],
+    ['ادفع البكرة لورا وظهرك مستقيم، لين يميل جذعك لورا شوي.', 'ارجع لقدّام ببطء، ووقّف قبل ما ترتاح الأوزان.'],
+    ['تقويس ظهرك بقوة بنهاية الحركة.', 'الدفع برقبتك أو بنفضة.'], ['back_extension', 'db_rdl'], 'ادفع'),
   /* stand-ins */
   db_bench: X('ضغط دمبل مستوٍ', 'Dumbbell bench press', 'c', 2.5, 'blue', { chest: 1, tri: .5, fdelt: .5 },
     ['تمدّد على البنش ورجولك ثابتة على الأرض.', 'الدمبل بجنب صدرك وساعدك عمودي.'], ['ادفع لفوق وقرّب الدمبلين من بعض.', 'انزل ببطء لين تحس صدرك يتمدّد.'], ['كوعك مفتوح بمستوى كتفك.', 'ضرب الدمبلين ببعض فوق.'], ['flat_press', 'chest_press', 'pec_deck'], 'ادفع', { each: 1 }),
@@ -172,13 +176,13 @@ export const REST = { c: 135, i: 75 }; // seconds
 export const BASE = {
   chest_press: [56, 22], flat_press: [60, 25], incline_press: [48, 20], shoulder_press: [45, 18], pec_deck: [55, 24], lateral_cable: [9, 5], overhead_triceps: [25, 12],
   chest_row: [60, 30], pulldown_neutral: [62, 33], pulldown_wide: [58, 31], reverse_pec: [36, 17], preacher: [34, 15], seated_row: [60, 32], incline_curl: [12, 6],
-  hack_squat: [80, 42], leg_extension: [60, 34], leg_curl: [50, 30], calf_standing: [74, 44], ab_machine: [45, 27], leg_press: [140, 80], hip_thrust: [80, 55],
+  hack_squat: [80, 42], leg_extension: [60, 34], leg_curl: [50, 30], calf_standing: [74, 44], ab_machine: [45, 27], back_machine: [58, 24], leg_press: [140, 80], hip_thrust: [80, 55],
   db_bench: [24, 10], db_incline_press: [22, 10], db_shoulder_press: [18, 8], db_fly: [13, 6], db_lateral: [8, 4], pushdown: [29, 14], db_row: [29, 14], db_rear_fly: [8, 4], db_curl: [14, 7],
   goblet_squat: [30, 19], db_rdl: [26, 16], lying_leg_curl: [40, 22], leg_press_calf: [120, 70], cable_crunch: [45, 30], bb_hip_thrust: [76, 55]
 };
 // Share of his own weight that moves with the load. It makes the next plate a smaller step than the number on it says.
 export const OWN = {
-  hack_squat: .5, goblet_squat: .7, leg_press: .1, hip_thrust: .35, bb_hip_thrust: .45, calf_standing: .9, leg_press_calf: .05, back_extension: .45, db_rdl: .5, ab_machine: .15, cable_crunch: .1,
+  hack_squat: .5, goblet_squat: .7, leg_press: .1, hip_thrust: .35, bb_hip_thrust: .45, calf_standing: .9, leg_press_calf: .05, back_extension: .45, back_machine: .15, db_rdl: .5, ab_machine: .15, cable_crunch: .1,
   lateral_cable: .025, db_lateral: .025, db_rear_fly: .025, reverse_pec: .025, pec_deck: .03, db_fly: .03, preacher: .012, incline_curl: .012, db_curl: .012, overhead_triceps: .012, pushdown: .012,
   leg_extension: .035, leg_curl: .03, lying_leg_curl: .03
 };
