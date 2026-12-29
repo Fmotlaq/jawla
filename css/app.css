@@ -176,10 +176,10 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 .slot.pop{animation:pop .5s var(--ease)}@keyframes pop{0%{transform:scale(.8)}55%{transform:scale(1.06)}}
 .sets{display:flex;gap:6px;flex-wrap:wrap}.opt>.sets{flex:none;max-width:calc(100% - 104px);justify-content:flex-end}.dlg .sets button{padding:0 10px}
 .sets button,.sets span{min-height:36px;padding:0 12px;border-radius:18px;background:var(--well);display:inline-flex;align-items:center;gap:6px;font-size:15px}.sets .n{font-size:18px;padding:0;min-height:0;background:none}
-.steps2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.steps2{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
 .st{background:var(--well);border-radius:20px;padding:8px 8px 9px;text-align:center}
 .st label{font-size:14px;color:var(--mute);display:block;line-height:1.4}.st label .n{font-size:17px;color:var(--ink)}
-.st div{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;direction:ltr}
+.st div{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;direction:ltr}
 .st button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;height:52px;border-radius:15px;background:var(--well2);font:700 30px/1 var(--num);display:grid;place-items:center;transition:transform .12s}
 .st button:active{transform:scale(.92)}
 .st input{width:100%;border:0;background:none;text-align:center;font:700 46px/1 var(--num);padding:0;height:54px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;border-radius:10px}
@@ -321,7 +321,7 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 @media (min-width:600px) and (max-width:899px) and (orientation:portrait){.panel,.hero .foot{padding-inline:max(16px,calc(50% - 290px))}}
 @media (min-width:600px) and (max-width:899px) and (orientation:portrait){.fin .bell{padding-inline-start:calc(50% - 214px)}.fin .bell .col{inset-inline-start:calc(50% - 238px)}}
 @media (max-width:344px){.mp{zoom:.88}}
-@media (max-width:374px){.st div{grid-template-columns:40px 1fr 40px}.st input{font-size:38px}.facts{gap:18px}.row{grid-template-columns:66px 1fr auto;gap:11px}.th{width:66px;height:66px;border-radius:15px}.views button{min-width:50px;padding:0 9px}.slot .n{font-size:18px}.panel .btns .btn:first-child{flex-basis:84px}}
+@media (max-width:374px){.seg button{font-size:14px;padding-inline:2px}.facts .n,.fin .facts .n{font-size:28px}.facts div,.fin .facts div{font-size:14px;gap:4px;white-space:nowrap}.steps2{grid-template-columns:1.12fr 1fr;gap:8px}.st div{grid-template-columns:40px 1fr 40px}.st input{font-size:38px}.facts{gap:12px}.row{grid-template-columns:66px 1fr auto;gap:11px}.th{width:66px;height:66px;border-radius:15px}.views button{min-width:50px;padding:0 9px}.slot .n{font-size:18px}.panel .btns .btn:first-child{flex-basis:84px}}
 @media (max-height:700px) and (max-width:899px){.st input{height:46px;font-size:40px}.st button{height:46px}.panel{gap:9px;padding-top:14px}.setok,.panel .btns .btn{min-height:54px}.slot{min-height:40px}.pn b{font-size:23px}.pstage .cue{padding-bottom:30px;gap:5px}.cue b{font-size:24px;min-height:28px}}
 @media (max-height:600px) and (max-width:899px) and (orientation:portrait){.pstage .cue{display:none}.pn .en{font-size:15px}.panel{gap:8px}}
 /* a phone held sideways: the same two halves, packed closer */

@@ -86,6 +86,8 @@ function who() { const p = q(), m = $('#fm'); if (m) m.innerHTML = p.mine ? `${n
 function touch() { const p = q(); p.mine = true; N.remember(p); save(); }
 
 /* ---- what the rest of the app may change ---- */
+// A weigh-in far from the last one is most often a slip of the thumb, and it would bend his trend. It asks once.
+let sure = 0; export function farKg(x) { const l = S.bw[S.bw.length - 1], far = l && Math.abs(x - l.kg) > Math.max(3, l.kg * .04) + Math.max(0, Date.now() - Date.parse(l.d)) / 864e5 * .2; if (!far || sure === x) { sure = 0; return false; } sure = x; toast(`آخر وزن لك ${nf(l.kg)} كجم. راجع الرقم. لو صحيح اضغط مرة ثانية.`); return true; }
 export function setKg(kg) { S.bw = S.bw.filter(x => x.d !== today()).concat({ d: today(), kg }).sort((x, y) => x.d < y.d ? -1 : 1); save('bw'); const p = q(), w = N.weight(S.bw); if (!p.mine) p.kg = kg; else if (w.n >= 2 && Math.abs(w.kg - p.kg) >= Math.max(1, p.kg * .015)) { p.kg = Math.round(w.kg * 10) / 10; N.remember(p); } save(); } // the plan moves only when he truly weighs something else
 export function fit() { const r = C.body(S)?.r; if (r?.kind !== 'change') return; const p = q(); Object.assign(p, { fit: r.fit, kg: r.kg, adj: 0, since: today() }); S.adh = null; N.remember(p); save(); toast(`صار هدفك ${kc(N.target(p).k)} سعرة، وانضبط أكلك عليه.`); }
 export function unfit() { q().since = today(); S.adh = { t: Date.now(), v: 0 }; save(); toast('تمام. ثبّت أكلك أسبوعين ونشوف.'); }
@@ -142,7 +144,7 @@ export function foodAct(a, v) {
   else if (a === 'ready') { const m = D.plan[+v]; sheet(`بدّل وجبة ${m.name}`, `<p class="small mute">نوزنها على نفس سعراتك وبروتينك.</p><div>${N.READY[N.kindOf(m.name, D.ram)].map((r, i) => (p.no || []).some(k => r[1].some(x => x[0] === k)) ? '' : `<button class="opt" data-a="meal1" data-v="${v}.${i}" ${dish(m) === r ? 'aria-current="true"' : ''}><span>${r[0]}</span><span class="mute small">${cnt(r[4], W.min)}</span></button>`).join('')}</div><button class="btn wide" data-a="nomeal" data-v="${m.name}">ما باكلها اليوم</button>`); }
   else if (a === 'meal1') { const [i, j] = v.split('.').map(Number), m = asMenu(); m[i][2] = N.READY[N.kindOf(m[i][0], D.ram)][j][1].map(x => x.slice()); saveMenu(m); toast('انوزنت على أرقامك.'); }
   else if (a === 'nomeal') { mark(e => { (e.r ||= []).push(v); }); closeSheet(); paint(); } else if (a === 'way') { const m = D.plan[+v], d = dish(m); if (d) sheet(d[0], `<p>${rich(d[2])}</p>`); }
-  else if (a === 'bw') { const kg = parseFloat(digits($('#f-bw').value)); if (!(kg >= 30 && kg <= 300)) { toast('اكتب وزنك بالكيلو، مثل 72.4'); return; } setKg(kg); const f = $('#f-kg'); if (f) f.value = q().kg; paint(); toast('انحفظ وزنك.'); }
+  else if (a === 'bw') { const kg = parseFloat(digits($('#f-bw').value)); if (!(kg >= 30 && kg <= 300)) { toast('اكتب وزنك بالكيلو، مثل 72.4'); return; } if (farKg(kg)) return; setKg(kg); const f = $('#f-kg'); if (f) f.value = q().kg; paint(); toast('انحفظ وزنك.'); }
   else if (a === 'bwdel') { S.bw = S.bw.slice(0, -1); save('bw'); paint(); toast('انحذف.'); } else if (a === 'adj0') { p.adj = 0; p.fit = 0; p.since = today(); N.remember(p); save(); paint(); }
 }
 // A sensible first amount when one food replaces another: match protein for protein foods, energy otherwise.

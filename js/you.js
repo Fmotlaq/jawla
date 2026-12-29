@@ -3,7 +3,7 @@ import { S, save, put, synced } from './store.js';
 import * as C from './coach.js';
 import * as N from './nutrition.js';
 import { $, $$, esc, ic, num, rich, nf, digits, today, sheet, closeSheet, toast } from './ui.js';
-import { dayNow, setKg, fit, unfit, phase } from './food.js';
+import { dayNow, setKg, farKg, fit, unfit, phase } from './food.js';
 
 let show = () => {}; export const you = f => { show = f; }; // draws the page again after a change
 const day = 864e5, seg = (k, opts, v) => `<div class="seg" role="group">${opts.map(([x, t]) => `<button data-a="ab" data-v="${k}.${x}" aria-pressed="${String(x) === String(v)}">${t}</button>`).join('')}</div>`;
@@ -45,7 +45,7 @@ export function weighSheet() {
 const acts = {
   about: aboutSheet, weigh: weighSheet, ab(v, b) { const [k, x] = v.split('.'); draft()[k] = k === 'exp' ? +x : x; $$('button', b.parentNode).forEach(z => z.setAttribute('aria-pressed', z === b)); },
   abok() { const m = keep(); if (m) return toast(m); closeSheet(); show(); toast('انحفظت، وانحسبت أرقامك.'); },
-  wg(v) { const i = $('#wg'), x = parseFloat(digits(i.value)); if (x > 0) i.value = nf(x + +v); }, wgok() { const x = parseFloat(digits($('#wg').value)); if (!(x >= 30 && x <= 300)) return toast('اكتب وزنك بالكيلو، مثل 72.4'); setKg(x); closeSheet(); show(); toast('انحفظ وزنك.'); },
+  wg(v) { const i = $('#wg'), x = parseFloat(digits(i.value)); if (x > 0) i.value = nf(x + +v); }, wgok() { const x = parseFloat(digits($('#wg').value)); if (!(x >= 30 && x <= 300)) return toast('اكتب وزنك بالكيلو، مثل 72.4'); if (farKg(x)) return; setKg(x); closeSheet(); show(); toast('انحفظ وزنك.'); },
   notnow(v) { if (v === 'week') S.wk = Date.now(); else S.hush[v] = Date.now() + ({ about: 30, gap: 4, weigh: 7, backup: 21, cal: 7, days: 42, ram: 3 }[v] || 5) * day; save(); show(); },
   hush(v) { const [id, n] = v.split('.'); S.hush[id] = Date.now() + n * day; save(); show(); }, fit() { fit(); show(); }, unfit() { unfit(); show(); }, phase(v) { phase(v); show(); },
   light() { S.light = { a: Date.now(), z: Date.now() + 7 * day }; save(); closeSheet(); show(); toast('بدأ أسبوعك الخفيف.'); }, lightoff() { S.light = null; save(); closeSheet(); show(); toast('رجع جدولك كامل.'); },

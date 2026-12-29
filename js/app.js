@@ -170,7 +170,7 @@ function fixSheet(v) {
 }
 function fixDone(v, del) {
   const [id, i, j] = v.split('|'), s = S.log.find(k => k.id === id), x = s?.x[i]; if (!x) return closeSheet();
-  if (del) { x.s.splice(j, 1); if (!x.s.length) s.x.splice(i, 1); } else { const r = Math.round(clean($('#fx-r').value)); if (!r) { toast('اكتب كم عدّة سوّيت.'); return; } x.s[j] = [clean($('#fx-w').value), r]; }
+  if (del) { x.s.splice(j, 1); if (!x.s.length) s.x.splice(i, 1); } else { const r = Math.round(clean($('#fx-r').value)), w = clean($('#fx-w').value); if (!r) { toast('اكتب كم عدّة سوّيت.'); return; } if (slip(w, r, x.s.filter((q, i) => i !== +j), 15)) return; x.s[j] = [w, r]; }
   if (!s.x.length) { S.log = S.log.filter(k => k !== s); S.dead[id] = Date.now(); } s.u = Date.now(); save(id); closeSheet(); route(true); if (s.x.length) sessionSheet(id);
 }
 
@@ -204,15 +204,15 @@ const after = (c, x) => [missed(c, x), x.s.length === x.n - 1 && !c.l ? LASTONE(
 const was = m => m.last ? `آخر مرة، ${ago(m.t)}.` : '';
 const opening = (m, x, E) => !m.last ? E.start || `اختر وزن تقدر عليه من ${num(x.lo)} إلى ${cnt(x.hi, W.rep)}، وآخر عدّتين صعبة.` : m.away ? 'رجعت بعد انقطاع. ابدأ أخف من آخر مرة.'
   : m.top ? `وصلت ${num(x.hi)} بكل الجولات آخر مرة. ${m.top > 0 ? 'زد الوزن لو حبيت، وطبيعي تنزل عدّاتك.' : 'الوزن الجاي بعيد، فزد عدّات أول.'}` : `${was(m)}${m.n < 3 ? ' نفس الوزن، وزد عدّة لو قدرت.' : ''}`;
+// Resting: the lights go down and the man waits. A new exercise stays half lit, so its machine can be seen on the way to it.
+const lights = () => { const { rest } = S.cur, next = !!rest && !cx().s.length, st = $('.pstage', player); st.classList.toggle('dim', !!rest); st.classList.toggle('next', next); return { light: rest ? next ? .74 : .17 : 1, park: !!rest && !next }; };
 function drawPlayer() {
-  const c = S.cur, x = cx(), E = EX[x.e], k = c.edit ?? x.s.length, next = !!c.rest && !x.s.length, st = $('.pstage', player); $('#nx').textContent = `${c.i + 1}/${c.x.length}`;
+  const c = S.cur, x = cx(), E = EX[x.e], k = c.edit ?? x.s.length, mood = lights(); $('#nx').textContent = `${c.i + 1}/${c.x.length}`;
   $('#prg').innerHTML = c.x.map((y, j) => `<button data-a="jump" data-v="${j}" ${j === c.i ? 'aria-current="true"' : ''} aria-label="${EX[y.e].ar}">${Array.from({ length: y.n }, (_, q) => `<i class="${q < y.s.length ? 'f' : ''}"></i>`).join('')}</button>`).join('');
-  // Resting: the lights go down and the man waits. A new exercise stays half lit, so its machine can be seen on the way to it.
-  st.classList.toggle('dim', !!c.rest); st.classList.toggle('next', next); const mood = { light: c.rest ? next ? .74 : .17 : 1, park: !!c.rest && !next };
   if (shown !== x.e) { shown = x.e; const el = $('#pst'), H = el.clientHeight || 440; $('.noimg', el).style.backgroundImage = `url(${thumb(x.e, c.w)})`;
     stage.mount(el, { move: x.e, world: c.w, free: true, margin: [.04, .04, Math.min(.30, 90 / H), Math.min(.28, ($('.pstage .cue').offsetHeight || 22) / H + .02)], loose: 1.3, ...mood, onTap: () => stage.default.toggle(), onTick: pace($('.pstage .tempo i')), onPhase: p => { const q = $('#pcue'); if (q) q.textContent = cueFor(x.e, p); } });
   } else stage.set(mood);
-  tintBar(); if (c.rest) return drawRest();
+  tintBar(); if (c.rest && c.edit == null) return drawRest();
   const { m, b } = coming(c, x), was0 = c.edit != null ? x.s[k] : [b.w, b.r];
   if (!c.in || c.in.k !== `${c.i}.${k}`) c.in = { k: `${c.i}.${k}`, w: was0[0], r: was0[1], w0: was0[0], r0: was0[1] };
   const tip = c.edit != null ? '' : c.l ? `أسبوع خفيف: ${m.last ? 'نفس وزنك' : 'وزن مريح'}، ووقّف وباقي لك ${num(3)} أو ${num(4)} عدّات.` : x.s.length ? after(c, x) || was(m) : opening(m, x, E);
@@ -220,31 +220,40 @@ function drawPlayer() {
   const warm = !big ? '' : c.in.w > 0 ? `إحماء: ${part(.5)} ${unit()} × ${num(8)}، ثم ${part(.75)} × ${num(4)}.` : `إحماء قبلها: جولة بنص الوزن × ${num(8)}.`;
   $('#pnl').innerHTML = `<header class="pn"><b>${E.ar}</b><span class="en">${E.en}</span></header>
    ${tip || warm ? `<div>${tip ? `<p class="tip">${tip}</p>` : ''}${warm ? `<p class="tip">${warm}</p>` : ''}</div>` : ''}${slots(c, x, k, m.last)}
-   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', `العدّات ${num(`${x.lo}–${x.hi}`)}${E.side ? ' لكل يد' : ''}`, c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="decimal" autocomplete="off" value="${v == null ? '' : wt(v)}" placeholder="${f === 'r' ? '' : E.start ? 0 : 'كم؟'}"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
+   <div class="steps2">${[['w', E.each ? `وزن الدمبل (${unit()})` : E.start ? `وزن إضافي (${unit()})` : `الوزن (${unit()})`, c.in.w], ['r', `العدّات ${num(`${x.lo}–${x.hi}`)}${E.side ? ' لكل يد' : ''}`, c.in.r]].map(([f, t, v]) => `<div class="st"><label for="in-${f}">${t}</label><div><button data-a="dec" data-v="${f}" aria-label="أقل">−</button><input id="in-${f}" data-f="${f}" inputmode="${f === 'r' ? 'numeric' : 'decimal'}" autocomplete="off" value="${v == null ? '' : wt(v)}" placeholder="${f === 'r' ? '' : E.start ? 0 : 'كم؟'}"><button data-a="inc" data-v="${f}" aria-label="أكثر">+</button></div></div>`).join('')}</div>
    <button class="setok" data-a="done">${ic('check')}<span>${c.edit != null ? `احفظ الجولة ${num(k + 1)}` : k >= x.n ? 'سجّل جولة إضافية' : `تمّت الجولة ${num(k + 1)} من ${num(x.n)}`}</span></button>
-   ${c.edit != null ? `<div class="pfoot"><button data-a="delset">${ic('x')}احذف الجولة</button><button data-a="noedit">إلغاء</button></div>` : foot}`;
+   ${c.edit != null ? `<div class="pfoot"><button data-a="delset">${ic('x')}احذف الجولة</button><button data-a="noedit">إلغاء</button></div>` : foot}`; $$('.st input', player).forEach(snug);
 }
+// A long weight like 142.5 gets smaller figures instead of being cut.
+const snug = i => { if (!i) return; i.style.fontSize = ''; const n = [...i.value].reduce((a, c) => a + (c === '.' ? .23 : .46), 0), room = (i.clientWidth - 4 - 2 * i.value.length) / n; if (n && room < parseFloat(getComputedStyle(i).fontSize)) i.style.fontSize = room.toFixed(1) + 'px'; };
 const aim = (w, x) => w > 0 ? num(`${wt(w)} × ${x.lo}–${x.hi}`) : `${num(`${x.lo}–${x.hi}`)} ${many(x.hi, W.rep)}`;
 function drawRest() {
-  const c = S.cur, x = cx(), E = EX[x.e], next = !x.s.length, { m, b } = coming(c, x), k = x.s.length;
-  $('#pnl').innerHTML = `<i class="drain w-${c.w}" id="rg"></i>${next ? `<header class="pn"><span class="mute">راحة، والتمرين الجاي</span><b>${E.ar}</b><span class="en">${E.en}</span></header><p class="then">${aim(b.w, x)}</p><ul>${E.set.map(t => `<li>${t}</li>`).join('')}</ul>`
+  const c = S.cur, x = cx(), E = EX[x.e], next = !x.s.length, { m, b } = coming(c, x), k = x.s.length, over = k >= x.n;
+  $('#pnl').innerHTML = `<i class="drain w-${c.w}" id="rg"></i>${over ? `<header class="pn"><span class="mute">كمّلت جولاته. اضغط أي جولة وعدّلها</span><b>${E.ar}</b><span class="en">${E.en}</span></header>${slots(c, x, -1)}` : next ? `<header class="pn"><span class="mute">راحة، والتمرين الجاي</span><b>${E.ar}</b><span class="en">${E.en}</span></header><p class="then">${aim(b.w, x)}</p><ul>${E.set.map(t => `<li>${t}</li>`).join('')}</ul>`
     : `<header class="pn"><span class="mute">الجولة ${num(k + 1)} من ${num(Math.max(x.n, k + 1))}</span><p class="then">${c.l && b.w > 0 ? dose([b.w, b.r]) : aim(missed(c, x) ? 0 : b.w, x)}</p><span>${after(c, x)}</span></header>${slots(c, x, -1, m.last)}`}
-   <div class="btns ${next ? 'low' : ''}"><button class="btn" data-a="more" aria-label="زد الراحة 15 ثانية">${num('+15')}</button><button class="btn main" data-a="skip">ابدأ الآن</button></div>${foot}`; fresh = -1; beat();
+   <div class="btns ${next ? 'low' : ''}"><button class="btn" data-a="more" aria-label="زد الراحة 15 ثانية">${num('+15')}</button>${over ? '<button class="btn main" data-a="onward">كمّل حصتك</button>' : '<button class="btn main" data-a="skip">ابدأ الآن</button>'}</div>${foot}`; fresh = -1; beat();
 }
 function beat() {
   const c = S.cur; if (!c || player.hidden) return; const k = $('#clk'); if (k) k.textContent = mmss((Date.now() - c.t0) / 1000);
   if (!c.rest) return; const left = (c.rest.end - Date.now()) / 1000, rt = $('#rt');
-  if (left <= 0) { c.rest = null; put(); ring(); buzz([180, 90, 180]); drawPlayer(); stage.flash(); const p = $('#pnl'); p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); return; }
+  if (left <= 0) { c.rest = null; put(); ring(); buzz([180, 90, 180]); if (c.edit != null) { stage.set(lights()); return tintBar(); } drawPlayer(); stage.flash(); const p = $('#pnl'); p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); return; }
   const s = Math.ceil(left); if (s <= 3 && rt?.dataset.s !== String(s)) { rt.dataset.s = s; count(); if (!still.matches) rt.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
   if (rt) { rt.textContent = mmss(s); $('#rg')?.style.setProperty('--k', Math.min(1, left / c.rest.dur)); }
 }
 let bare = null; // the exercise he confirmed doing without any weight; whoever logged it that way last time is not asked again
 let quiet = 0; // a double tap on «done» must not press what appears under the finger
 const clean = v => { const n = parseFloat(digits(v)); return Number.isFinite(n) ? Math.min(n, 999) : 0; };
+// A number far from what he does is nearly always a slip of the thumb, like 525 for 52.5. It would spoil his records, so it asks once.
+let sure = '';
+function slip(w, r, near, hi) {
+  const l = near.map(q => q[0]).filter(x => x > 0), odd = l.length && w > 0 && (w > Math.max(...l) * 1.8 + 5 || w < Math.min(...l) * .3) ? `${wt(w)} ${unit()}` : r > Math.max(45, hi * 2.5) ? `${r} عدّة` : '', k = `${w}.${r}`;
+  if (!odd || sure === k) { sure = ''; return false; } sure = k; toast(`${odd}؟ راجع الرقم. لو صحيح اضغط مرة ثانية.`); return true;
+}
 function finishSet() {
   const c = S.cur, x = cx(), w = clean($('#in-w').value), r = Math.round(clean($('#in-r').value)); if (!r) { toast('اكتب كم عدّة سوّيت.'); $('#in-r').focus(); return; }
   if (!w && !EX[x.e].start && bare !== x.e && past(x.e, x.n, x.lo, x.hi).last?.[0][0] !== 0) { bare = x.e; toast('اكتب الوزن. ولو بدون وزن اضغط مرة ثانية.'); $('#in-w').focus(); return; }
-  if (c.edit != null) { x.s[c.edit] = [w, r]; c.edit = null; c.in = null; put(); drawPlayer(); return; }
+  if (slip(w, r, x.s.filter((q, i) => i !== c.edit).concat(past(x.e, x.n, x.lo, x.hi).last || []), x.hi)) return;
+  if (c.edit != null) { x.s[c.edit] = [w, r]; return A.noedit(); }
   quiet = Date.now() + 320; clank(); buzz(18); x.s.push([w, r]); fresh = x.s.length - 1; c.in = null; c.last = Date.now(); const j = nextOpen(); if (j < 0) { put(); return finish(); }
   const dur = Math.round(REST[EX[x.e].kind] * (S.opt.rest || 1)); c.i = j; c.rest = { end: Date.now() + dur * 1000, dur }; put(); drawPlayer();
 }
@@ -264,7 +273,7 @@ function finish() {
   const hi = {}; x.forEach(y => { for (const g in EX[y.e].vol) for (const m in GROUPS[g].hi) hi[m] = Math.max(hi[m] || 0, GROUPS[g].hi[m] * (EX[y.e].vol[g] >= 1 ? 1 : .42)); });
   const legs = /^legs/.test(c.d); // he turns to show what he trained: his back, or the whole of him on a leg day
   player.innerHTML = `<section class="world fin w-${c.w}"><h1>${wk.full ? 'كمّلت الأسبوع' : 'كفو عليك'}</h1><p class="when">${wk.full ? 'كل الأوزان على البار.' : `ركّبت وزن ${dayName(s)} على البار.`}</p>${bell(P, wk.done, null, c.d)}
-    <div class="facts">${[[mins, many(mins, W.min)], [sets, many(sets, W.set)], [L.load(s), `${unit()} مرفوعة`]].filter(f => f[0]).map(([n, t]) => `<div><span class="n" data-up="${n}">${nf(n)}</span>${t}</div>`).join('')}</div>
+    <div class="facts">${[[mins, many(mins, W.min)], [sets, many(sets, W.set)], [Math.round(L.load(s)), `${unit()} مرفوعة`]].filter(f => f[0]).map(([n, t]) => `<div><span class="n" data-up="${n}">${nf(n)}</span>${t}</div>`).join('')}</div>
     <div class="finman ${legs ? 'whole' : ''}"><div class="stagehost" id="fst"></div></div>
     ${pr.length ? `<div class="prs"><h2>أرقام جديدة</h2>${pr.slice(0, 4).map(id => { const old = L.history(S.log, id).slice(0, -1).flatMap(k => k.s); return `<div class="opt"><span>${EX[id].ar}</span><span>${dose(L.topSet(x.find(y => y.e === id).s))}<small>بدل ${dose(L.topSet(old))}</small></span></div>`; }).join('')}</div>` : ''}
     ${volatile() ? '<div class="prs"><p style="font-size:16px;line-height:1.6">متصفحك يمسح سجلك إذا انقفل. انسخه الآن والصقه بالملاحظات، وترجعه من الإعدادات.</p><button class="btn wide" data-a="copy" style="margin-top:10px">انسخ سجلي</button></div>' : ''}
@@ -307,7 +316,8 @@ const A = {
   delsess(v, b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'متأكد؟ اضغط مرة ثانية'; return; } S.log = S.log.filter(s => s.id !== v); S.dead[v] = Date.now(); save(v); closeSheet(); route(); },
   play(v, b) { const on = stage.default.toggle(); if (b) b.innerHTML = ic(on ? 'pause' : 'play'); },
   yaw(v, b) { const on = b.getAttribute('aria-pressed') === 'true'; $$('[data-a=yaw]', b.parentNode).forEach(k => k.setAttribute('aria-pressed', false)); if (on) stage.default.reset(); else { b.setAttribute('aria-pressed', true); stage.default.yaw(+v); } },
-  inc(v) { bump(v, 1); buzz(6); }, dec(v) { bump(v, -1); buzz(6); }, done() { wakeAudio(); finishSet(); }, edit(v) { const c = S.cur; c.edit = c.edit === +v ? null : +v; c.rest = null; c.in = null; put(); drawPlayer(); }, noedit() { S.cur.edit = null; S.cur.in = null; drawPlayer(); }, delset() { const c = S.cur; cx().s.splice(c.edit, 1); c.edit = null; c.in = null; put(); drawPlayer(); },
+  inc(v) { bump(v, 1); buzz(6); }, dec(v) { bump(v, -1); buzz(6); }, done() { wakeAudio(); finishSet(); }, edit(v) { const c = S.cur; c.edit = c.edit === +v ? null : +v; c.in = null; put(); drawPlayer(); }, noedit() { const c = S.cur; c.edit = null; c.in = null; put(); if (cx().s.length >= cx().n && nextOpen() >= 0) return A.onward(); drawPlayer(); }, delset() { cx().s.splice(S.cur.edit, 1); A.noedit(); },
+  onward() { const c = S.cur; c.i = Math.max(0, nextOpen()); c.in = null; put(); drawPlayer(); },
   all: allSheet, jump(v) { closeSheet(); const c = S.cur; c.i = +v; if (!$('#pst')) return; c.edit = null; c.in = null; put(); drawPlayer(); }, more() { const r = S.cur.rest; if (r) { r.end += 15000; r.dur = Math.max(r.dur, (r.end - Date.now()) / 1000); put(); beat(); } }, skip() { S.cur.rest = null; put(); drawPlayer(); },
   adopt(v) { const [k, id] = v.split('|'); if (k === id) delete S.swap[k]; else S.swap[k] = id; save(); buzz(12); again(); toast(k === id ? 'رجع لجدولك.' : 'صار بجدولك.'); },
   busy: busySheet, pain: painSheet, painswap(v) { A.swapto(v, null, null, true); }, skipx() { const c = S.cur, x = cx(); if (x.s.length) x.n = x.s.length; else c.x.splice(c.i, 1); closeSheet(); if (!c.x.length) { S.cur = null; put(); return closePlayer(); } if (c.i >= c.x.length) c.i = 0; const j = nextOpen(); c.in = null; c.rest = null; if (j < 0) { put(); return finish(); } c.i = j; shown = ''; put(); drawPlayer(); },
@@ -338,20 +348,20 @@ function toUnit(v) {
 // What he types or steps to. A heavier weight starts from the bottom of the range, until he sets the reps himself.
 function typed(f, v) {
   const n = S.cur.in, x = cx(), p = x.s[x.s.length - 1]; n[f] = v; if (f === 'r') n.own = 1; if (f !== 'w' || n.own || S.cur.edit != null || !(n.w0 > 0) || (p && L.off(p, x.lo, x.hi, x.s.length - 1) > 0)) return;
-  n.r = v > n.w0 ? Math.min(n.r0, x.lo) : n.r0; $('#in-r').value = n.r;
+  n.r = v > n.w0 ? Math.min(n.r0, x.lo) : n.r0; $('#in-r').value = n.r; snug($('#in-r'));
 }
-function bump(f, d) { const c = S.cur, i = $('#in-' + f), st = f === 'w' ? stepOf(cx().e) : 1, v = Math.max(f === 'r' ? 1 : 0, Math.round((clean(i.value) + d * st) * 100) / 100); i.value = wt(v); typed(f, v); put(); }
+function bump(f, d) { const c = S.cur, i = $('#in-' + f), st = f === 'w' ? stepOf(cx().e) : 1, v = Math.max(f === 'r' ? 1 : 0, Math.round((clean(i.value) + d * st) * 100) / 100); i.value = wt(v); snug(i); typed(f, v); put(); }
 const STEPS = '[data-a=inc],[data-a=dec],[data-a=wg]'; let held = 0, ran = false;
 const press = b => { const a = b.dataset.a; if (a in A) A[a](b.dataset.v, b); else Y.youAct(a, b.dataset.v, b); }, release = () => { clearTimeout(held); held = 0; };
 document.addEventListener('pointerdown', e => { ran = false; release(); const b = e.button ? null : e.target.closest(STEPS); if (!b) return; let n = 0; const go = () => { if (!b.isConnected) return; ran = true; press(b); held = setTimeout(go, ++n < 8 ? 130 : 60); }; held = setTimeout(go, 420); });
 for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, release);
 document.addEventListener('contextmenu', e => { if (e.target.closest?.(STEPS)) e.preventDefault(); });
 document.addEventListener('click', e => { if (Date.now() < quiet) return; const b = e.target.closest('[data-a]'); if (e.target.id === 'sheet') return closeSheet(); if (!b || b.disabled) return; if (ran && b.matches(STEPS)) { ran = false; return; } const a = b.dataset.a; if (a in A) A[a](b.dataset.v, b, e); else if (!Y.youAct(a, b.dataset.v, b)) foodAct(a, b.dataset.v, b); });
-document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f && S.cur?.in) { typed(f, clean(e.target.value)); put(); } else if (!Y.youInput(e)) foodInput(e); });
+document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f && S.cur?.in) { snug(e.target); typed(f, clean(e.target.value)); put(); } else if (!Y.youInput(e)) foodInput(e); });
 document.addEventListener('focusin', e => { if (e.target.matches?.('.st input,.fld input')) setTimeout(() => e.target.select?.(), 0); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheet').hidden) closeSheet(); } if (e.key === 'Enter' && e.target.matches?.('.st input')) { e.preventDefault(); e.target.blur(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !player.hidden && S.cur) { beat(); try { navigator.wakeLock?.request('screen').then(x => { wl = x; }, () => {}); } catch {} } });
-let rz = 0; addEventListener('resize', () => { clearTimeout(rz); fitGiant(); rz = setTimeout(() => { const c = $('#hx'); if (c && player.hidden) route(true); }, 200); });
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); fitGiant(); rz = setTimeout(() => { $$('.st input').forEach(snug); const c = $('#hx'); if (c && player.hidden) route(true); }, 200); });
 
 /* ------------------------------------------------------------ router */
 let been = 0; const tops = {}; let where = '';
