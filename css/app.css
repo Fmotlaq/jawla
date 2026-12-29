@@ -167,7 +167,6 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 .tip{font-size:15px;line-height:1.55}.tip+.tip{color:var(--mute);margin-top:2px}.tip .n{font-size:17px}
 /* the next set, said once and large; and one question about the last */
 .then{font-weight:600;font-size:17px;line-height:1.4}.then .n{font-size:30px}.pn .then .n{font-size:38px}
-.ask3 p{font-size:15px;font-weight:600;margin-bottom:7px}.ask3 .seg button{min-height:46px}.ask3 .n{font-size:18px}
 /* one slot for each set: last time in grey, this time in the colour of the day */
 .slots{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}
 .slot{min-height:46px;border-radius:14px;background:var(--well);color:var(--mute);display:grid;place-items:center;font-size:15px;transition:background .35s,color .35s}
@@ -179,11 +178,12 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 .sets button,.sets span{min-height:36px;padding:0 12px;border-radius:18px;background:var(--well);display:inline-flex;align-items:center;gap:6px;font-size:15px}.sets .n{font-size:18px;padding:0;min-height:0;background:none}
 .steps2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .st{background:var(--well);border-radius:20px;padding:8px 8px 9px;text-align:center}
-.st label{font-size:14px;color:var(--mute);display:block;line-height:1.4}.st label .n{font-size:16px;font-weight:600}
+.st label{font-size:14px;color:var(--mute);display:block;line-height:1.4}.st label .n{font-size:17px;color:var(--ink)}
 .st div{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;direction:ltr}
-.st button{height:52px;border-radius:15px;background:var(--well2);font:700 30px/1 var(--num);display:grid;place-items:center;transition:transform .12s}
+.st button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;height:52px;border-radius:15px;background:var(--well2);font:700 30px/1 var(--num);display:grid;place-items:center;transition:transform .12s}
 .st button:active{transform:scale(.92)}
 .st input{width:100%;border:0;background:none;text-align:center;font:700 46px/1 var(--num);padding:0;height:54px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;border-radius:10px}
+.st input::placeholder{font:600 24px/54px var(--text);color:var(--mute);opacity:.75}
 .st input::-webkit-outer-spin-button,.st input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .setok{min-height:60px;border-radius:30px;background:var(--on);color:var(--off);font-weight:700;font-size:19px;width:100%;display:flex;align-items:center;justify-content:center;gap:9px;transition:transform .18s var(--ease)}.setok .n{font-size:24px}
 .pfoot{display:flex;justify-content:space-between;gap:8px}.pfoot button{min-height:44px;font-weight:600;font-size:15px;color:var(--mute);display:inline-flex;gap:7px;align-items:center;padding:0 4px}.pfoot svg{width:19px;height:19px}
@@ -197,7 +197,7 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 /* sheet and dialogs */
 #sheet{position:fixed;inset:0;z-index:60;background:rgba(6,7,10,.6);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 @keyframes fade{from{opacity:0}}
-.dlg{background:var(--sheet);width:100%;max-width:560px;max-height:88dvh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 16px calc(20px + var(--safeb));display:grid;gap:16px;animation:up .34s var(--ease)}
+.dlg{background:var(--sheet);width:100%;max-width:560px;max-height:88dvh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 16px calc(20px + var(--safeb));display:grid;gap:16px;animation:up .34s var(--ease)}.dlg:focus{outline:0}.dlg.again{animation:none}
 @keyframes up{from{transform:translateY(60px)}}
 .dlg .hd{align-items:center}.dlg .hd h2{font-size:26px}.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid var(--line);width:100%;text-align:start;padding:8px 0}
 .opt:last-child{border:0}.opt[aria-current]>span:first-child{color:var(--red);font-weight:600}
@@ -278,7 +278,6 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
 .days .go{padding:0 6px}
 .st.big{padding:12px}.st.big div{grid-template-columns:64px 1fr 64px}.st.big input{font-size:64px;height:76px}.st.big button{height:64px}
 .fld.words input{font:600 18px/1.3 var(--text);direction:rtl}
-.n.up{color:var(--good)}
 
 /* what most people need once in a while stays folded */
 .fold{border-top:1px solid var(--line)}.fold summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;cursor:pointer}.fold summary::-webkit-details-marker{display:none}.fold summary h2{font-size:22px}.fold summary svg{width:20px;height:20px;color:var(--mute);transform:rotate(-90deg);transition:transform .25s var(--ease)}.fold[open] summary svg{transform:rotate(90deg)}.fold[open]{padding-bottom:22px}.fold .vol{margin-top:6px}
@@ -330,7 +329,7 @@ h2{font:400 27px/1.15 var(--disp)}h3{font-size:17px;font-weight:700;line-height:
   #player{grid-template-columns:46% 54%}.panel{gap:9px;padding:14px clamp(16px,3vw,32px) 10px;justify-content:safe center}.count .n{font-size:min(19vw,46vh)}
   #tabs{padding:4px 8px;gap:2px}#tabs a{padding:0 10px;font-size:14px;min-height:44px}.page>.side{padding-top:53px}
   .bar,.prog,.hero .foot{padding-right:max(16px,env(safe-area-inset-right,0px))}.page>.side,.panel{padding-left:max(var(--pl,0px),env(safe-area-inset-left,0px))}.panel{--pl:clamp(16px,3vw,32px)}#tabs{padding-left:max(8px,env(safe-area-inset-left,0px))} /* clear of the camera cut-out */
-  .pn{grid-auto-flow:column;justify-content:start;align-items:baseline;gap:4px 12px}.pn b{font-size:21px}.pn .then .n{font-size:28px}.tip{font-size:14px;line-height:1.45}.setok,.panel .btns .btn{min-height:46px}.st{padding:6px 8px}.st input{height:40px;font-size:34px}.st button{height:40px}.slot{min-height:36px}.pfoot button{min-height:38px}.ask3{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}.ask3 p{margin:0}.ask3 .seg button{min-height:38px}.panel li{line-height:1.4}
+  .pn{grid-auto-flow:column;justify-content:start;align-items:baseline;gap:4px 12px}.pn b{font-size:21px}.pn .then .n{font-size:28px}.tip{font-size:14px;line-height:1.45}.setok,.panel .btns .btn{min-height:46px}.st{padding:6px 8px}.st input{height:40px;font-size:34px}.st button{height:40px}.slot{min-height:36px}.pfoot button{min-height:38px}.panel li{line-height:1.4}
   .hero .foot{padding-top:30px;padding-bottom:12px;gap:9px}.hero .giant{animation:none}.go{min-height:52px}.subs.ask{font-size:22px}
   .kcal>.n{font-size:min(15vw,30vh)}.mbar{height:124px}
   .fin{grid-template-columns:54% 46%}.finend::before{opacity:1}.fin .prs{margin-top:4px}.fin h1{font-size:52px;margin-top:12px}.fin .bell{height:144px;margin-block:0;padding-inline-start:58px}.fin .bell .col{inset-inline-start:34px}.fin .bell .plate{height:116px}

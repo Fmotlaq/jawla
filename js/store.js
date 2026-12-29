@@ -2,9 +2,9 @@
 import { FOODS, KINDS } from './nutrition.js';
 import { PROGS } from './data.js';
 const KEY = 'jawla.v1';
-// exp: training experience 0-2; gear: the plates of his machines; eat: what he ate, by day; light: the light week; hush: advice put off, and until when;
+// exp: 0 has never lifted, 1 or more has; eat: what he ate, by day; light: the light week; hush: advice put off, and until when;
 // wk: when he last read his week; saved: his last backup; adh: did he keep to his food; moved: when his number of days last changed.
-const fresh = () => ({ v: 1, prog: 0, log: [], cur: null, pick: null, mins: 0, opt: { sound: 1, rest: 1, unit: 'كجم' }, swap: {}, bw: [], food: null, dead: {}, u: 0, bu: 0, exp: null, gear: {}, eat: {}, eu: 0, light: null, hush: {}, wk: 0, saved: 0, adh: null, moved: 0 });
+const fresh = () => ({ v: 1, prog: 0, log: [], cur: null, pick: null, mins: 0, opt: { sound: 1, rest: 1, unit: 'كجم' }, swap: {}, bw: [], food: null, dead: {}, u: 0, bu: 0, exp: null, eat: {}, eu: 0, light: null, hush: {}, wk: 0, saved: 0, adh: null, moved: 0 });
 const read = () => { try { const j = JSON.parse(localStorage.getItem(KEY)); return j && j.v === 1 ? { ...fresh(), ...j } : null; } catch { return null; } };
 export const S = read() || fresh();
 export const had = !!read();
@@ -14,7 +14,7 @@ export function save(what = 'core') { if (what === 'core') S.u = Date.now(); if 
 
 // proven: a copy has really reached the viewer's own space (people who only have the link cannot save there).
 let db = null, uid = null, timer = 0, busy = false, proven = false, fails = 0; const dirty = new Set();
-const MORE = ['exp', 'gear', 'light', 'hush', 'wk', 'saved', 'adh', 'moved'], more = () => Object.fromEntries(MORE.map(k => [k, S[k]]));
+const MORE = ['exp', 'light', 'hush', 'wk', 'saved', 'adh', 'moved'], more = () => Object.fromEntries(MORE.map(k => [k, S[k]]));
 const core = () => ({ u: S.u, prog: S.prog, opt: S.opt, swap: S.swap, food: S.food, ...more() });
 const path = id => `data/users/${uid}/${id}`;
 function queue() { if (!db) return; clearTimeout(timer); timer = setTimeout(flush, 1200); }
@@ -60,7 +60,7 @@ export const synced = () => proven;
 // A backup is plain text the viewer can copy anywhere. What comes back is read field by field, because the text may have been changed on the way.
 export const backup = () => { S.saved = Date.now(); put(); return JSON.stringify({ app: 'jawla', v: 1, at: new Date().toISOString().slice(0, 10), prog: S.prog, opt: S.opt, swap: S.swap, bw: S.bw, food: S.food, eat: S.eat, ...more(), hush: {}, log: S.log }); };
 const obj = x => x && typeof x === 'object' && !Array.isArray(x), date = d => /^\d{4}-\d\d-\d\d$/.test(d), pos = (x, m = 1e4) => Math.min(m, Math.max(0, +x || 0));
-const set = k => { const a = [pos(k[0], 999), Math.round(pos(k[1], 999))]; if (k[2] != null && Number.isFinite(+k[2])) a.push(Math.min(4, Math.round(pos(k[2])))); return a; };
+const set = k => [pos(k[0], 999), Math.round(pos(k[1], 999))];
 const menu = m => Array.isArray(m) && m.every(x => Array.isArray(x) && KINDS.includes(x[0]) && Array.isArray(x[2]) && x[2].every(i => FOODS[i[0]])) ? m.map(x => [x[0], String(x[1]).replace(/[<>&"]/g, ''), x[2].map(i => [i[0], String(i[1]).replace(/\W/g, ''), pos(i[2], 3000)])]) : null;
 const eaten = e => { const out = {}; for (const d in e) if (date(d) && obj(e[d])) { const x = e[d], o = { k: pos(x.k, 2e4), t: pos(x.t, 2e4) }; if (obj(x.m)) o.m = Object.fromEntries(Object.entries(x.m).filter(([n, v]) => KINDS.includes(n) && Array.isArray(v)).map(([n, v]) => [n, v.slice(0, 4).map(q => pos(q))])); if (Array.isArray(x.r)) o.r = x.r.filter(n => KINDS.includes(n)); if (Array.isArray(x.x)) o.x = x.x.filter(Array.isArray).map(q => [String(q[0]).slice(0, 40), pos(q[1]), pos(q[2], 999), KINDS.includes(q[3]) ? q[3] : '']); out[d] = o; } return out; };
 export function restore(text) {
@@ -70,6 +70,6 @@ export function restore(text) {
   if (PROGS[j.prog]) S.prog = +j.prog; if (Array.isArray(j.bw)) { const w = new Map(S.bw.concat(j.bw.filter(x => date(x?.d) && +x.kg > 0).map(x => ({ d: x.d, kg: +x.kg }))).map(x => [x.d, x])); S.bw = [...w.values()].sort((a, b) => a.d < b.d ? -1 : 1); }
   if (obj(j.swap)) S.swap = Object.fromEntries(Object.entries(j.swap).filter(([a, b]) => /^\w+$/.test(a) && /^\w+$/.test(b)));
   if (obj(j.food)) { const f = JSON.parse(JSON.stringify(j.food).replace(/[<>]/g, '')); f.menu = menu(f.menu); f.menur = menu(f.menur); f.no = Array.isArray(f.no) ? f.no.filter(k => FOODS[k]) : []; f.past = null; f.hist = Array.isArray(f.hist) ? f.hist.filter(h => Array.isArray(h) && date(h[0]) && +h[1] > 0).map(h => [h[0], +h[1]]) : []; S.food = f; }
-  if (obj(j.eat)) { S.eat = { ...eaten(j.eat), ...S.eat }; } if (j.exp != null && S.exp == null) S.exp = Math.min(2, Math.round(pos(j.exp))); if (obj(j.gear)) for (const k in j.gear) if (/^\w+$/.test(k) && +j.gear[k]?.s > 0) S.gear[k] ??= { s: pos(j.gear[k].s, 50) }; if (obj(j.light)) S.light = { a: pos(j.light.a, 1e14), z: pos(j.light.z, 1e14) };
+  if (obj(j.eat)) { S.eat = { ...eaten(j.eat), ...S.eat }; } if (j.exp != null && S.exp == null) S.exp = Math.min(2, Math.round(pos(j.exp))); if (obj(j.light)) S.light = { a: pos(j.light.a, 1e14), z: pos(j.light.z, 1e14) };
   log.forEach(s => save(s.id)); save('bw'); save('eat'); save('core'); return log.length;
 }

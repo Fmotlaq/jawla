@@ -33,7 +33,7 @@ export function foodPage(v, stage) {
 function asks() {
   const k = [4500, 1500, 0, 0][+q().act], t = Math.round(k / 110 / 5) * 5, cut = q().goal === 'cut';
   $('#fask').innerHTML = [['ما عندي ميزان', 'تحت كل صنف قياسه. الكفّ يعني كفّ يدك بدون الأصابع وبسماكتها، والكوب 240 مل. والوزن بعد الطبخ إلا إذا كتبنا نيء.'],
-    cut ? ['جوعان وأنا أنشّف', 'ابدأ وجبتك بسلطة وماء. ومن «غيّر يومي» اختر «يشبّع أكثر»: بطاطس وبقوليات بدل الرز. ولو الجوع ما يهدأ أسبوعين، اختر سرعة «هادي».'] : ['ما أقدر آكل كل هذا', 'وزّعه على 5 وجبات، واشرب جزء منه: حليب مع موز وشوفان بالخلاط. وقلّل السلطة قبل الأكل.'],
+    cut ? ['جوعان وأنا أنشّف', 'ابدأ وجبتك بسلطة وماء. ومن «غيّر يومي» اختر «يشبّع»: بطاطس وبقوليات بدل الرز. ولو الجوع ما يهدأ أسبوعين، اختر سرعة «هادي».'] : ['ما أقدر آكل كل هذا', 'وزّعه على 5 وجبات، واشرب جزء منه: حليب مع موز وشوفان بالخلاط. وقلّل السلطة قبل الأكل.'],
     ['خرّبت يومي', 'سجّله وكمّل عادي. لا تصوم ولا تنقص أكلك اليوم الثاني. اللي يحسبها متوسط أسبوعك مو يوم واحد.'],
     ['أحتاج مكملات؟', 'الأكل يكفيك. الواي بروتين سريع لو ما كمّلت بروتينك. والكرياتين 3 إلى 5 جم باليوم أكثر مكمّل مثبت للقوة، ومع أي مشكلة كلى اسأل طبيبك قبله. الباقي ما تحتاجه.'],
     ['كم أمشي؟', k ? `هدفك 8,000 خطوة باليوم. ناقصك تقريبًا ${kc(k)}، يعني ${t} دقيقة مشي سريع. امشها بعد الحديد أو برّا النادي.` : 'خطواتك كافية. يكفيك 5 دقايق إحماء قبل الحديد.'],
@@ -124,8 +124,9 @@ export function foodInput(e) {
   if (k === 'days') { p.days = +v; save(); shop(); $('#f-days')?.focus({ preventScroll: true }); return; }
   if (['kg', 'cm', 'age', 'bf', 'to'].includes(k)) v = digits(v).slice(0, 6); else if (k === 'act') v = +v; p[k] = v; touch(); paint();
 }
+const ON_PLATE = new Set(['item', 'take', 'dropitem', 'ready', 'meal1', 'way', 'ate', 'nomeal', 'sendlist']); // these need a day that could be worked out
 export function foodAct(a, v) {
-  const p = q();
+  const p = q(); if (ON_PLATE.has(a) && !D?.plan) return closeSheet();
   if (a === 'goal') { p.goal = v; p.pace = 1; p.adj = 0; p.ph = null; p.to = ''; p.since = today(); touch(); goalBox(); paint(); } else if (a === 'pace') { p.pace = +v; p.adj = 0; p.since = today(); touch(); paint(); } else if (a === 'meals') { p.n = +v; p.menu = null; p.nox = null; save(); goalBox(); paint(); }
   else if (a === 'ate') { mark((e, d) => { e.m ||= {}; if (e.m[v]) delete e.m[v]; else { const m = d.left.find(x => x.name === v); if (m) e.m[v] = [m.s.k, m.s.p, m.s.c, m.s.f].map(x => Math.round(x)); } }); paint(); }
   else if (a === 'back1') { mark(e => { e.r = (e.r || []).filter(n => n !== v); }); paint(); } else if (a === 'unx') { mark(e => { const [x] = e.x.splice(+v, 1); if (x?.[3]) e.r = (e.r || []).filter(n => n !== x[3]); }); paint(); }

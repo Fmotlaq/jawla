@@ -27,15 +27,15 @@ export function verdictBox() {
 }
 
 /* ---- the questions ---- */
-let ab = null; const EXP = [[0, 'جديد'], [1, 'من أشهر'], [2, 'أكثر من سنة']];
+let ab = null; const EXP = [[1, 'إيه'], [0, 'أول مرة']];
 export const draft = () => ab || (ab = { sex: S.food?.sex || 'm', kg: S.food?.mine ? S.food.kg : '', cm: S.food?.mine ? S.food.cm : '', age: S.food?.mine ? S.food.age : '', exp: S.exp, goal: S.food?.mine ? S.food.goal : null });
-export const form = () => { const a = draft(); return `${seg('sex', [['m', 'ذكر'], ['f', 'أنثى']], a.sex)}<div class="grid3">${[['age', 'العمر', 'سنة'], ['cm', 'الطول', 'سم'], ['kg', 'الوزن', 'كجم']].map(([k, t, u]) => `<label class="fld"><span>${t}</span><input data-ab="${k}" inputmode="decimal" autocomplete="off" placeholder="${u}" value="${esc(a[k])}"></label>`).join('')}</div><div><p class="lab">كم لك تتمرن حديد؟</p>${seg('exp', EXP, a.exp)}</div>`; };
+export const form = () => { const a = draft(); return `${seg('sex', [['m', 'ذكر'], ['f', 'أنثى']], a.sex)}<div class="grid3">${[['age', 'العمر', 'سنة'], ['cm', 'الطول', 'سم'], ['kg', 'الوزن', 'كجم']].map(([k, t, u]) => `<label class="fld"><span>${t}</span><input data-ab="${k}" inputmode="decimal" autocomplete="off" placeholder="${u}" value="${esc(a[k])}"></label>`).join('')}</div><div><p class="lab">تمرنت حديد من قبل؟</p>${seg('exp', EXP, a.exp > 0 ? 1 : a.exp)}</div>`; };
 export function aboutSheet() { ab = null; draft(); sheet('عنك', `<div><p class="lab">هدفك</p>${seg('goal', GOALS.map(([k, , t]) => [k, t]), ab.goal)}</div>${form()}<button class="btn main wide" data-a="abok">احفظ</button>`); }
 export const GOALS = [['cut', 'أنزل دهون', 'تنشيف'], ['bulk', 'أبني عضل', 'تضخيم'], ['keep', 'أقوى وأثبت وزني', 'تثبيت']];
 // Reads the answers; says what is missing, or stores them. Changing the goal starts the count of the weeks again.
 export function keep() {
   const a = draft(), kg = +a.kg, cm = +a.cm, age = +a.age;
-  if (!(age >= 13 && age <= 90)) return 'اكتب عمرك.'; if (!(cm >= 130 && cm <= 220)) return 'اكتب طولك بالسنتيمتر، مثل 172.'; if (!(kg >= 35 && kg <= 250)) return 'اكتب وزنك بالكيلو، مثل 72.'; if (a.exp == null) return 'اختر كم لك تتمرن.'; if (!a.goal) return 'اختر هدفك.';
+  if (!(age >= 13 && age <= 90)) return 'اكتب عمرك.'; if (!(cm >= 130 && cm <= 220)) return 'اكتب طولك بالسنتيمتر، مثل 172.'; if (!(kg >= 35 && kg <= 250)) return 'اكتب وزنك بالكيلو، مثل 72.'; if (a.exp == null) return 'تمرنت من قبل؟ اختر إيه أو أول مرة.'; if (!a.goal) return 'اختر هدفك.';
   const q = S.food || (S.food = N.blank()), was = q.goal, own = q.mine; Object.assign(q, { sex: a.sex, kg, cm, age, mine: true }); if (!own || a.goal !== was) { Object.assign(q, { goal: a.goal, pace: 1, adj: 0, ph: null, since: today() }); if (own) q.to = ''; } S.exp = +a.exp; if (!S.bw.length) { S.bw = [{ d: today(), kg }]; save('bw'); } N.remember(q); ab = null; save(); return '';
 }
 export function weighSheet() {
@@ -46,9 +46,9 @@ const acts = {
   about: aboutSheet, weigh: weighSheet, ab(v, b) { const [k, x] = v.split('.'); draft()[k] = k === 'exp' ? +x : x; $$('button', b.parentNode).forEach(z => z.setAttribute('aria-pressed', z === b)); },
   abok() { const m = keep(); if (m) return toast(m); closeSheet(); show(); toast('انحفظت، وانحسبت أرقامك.'); },
   wg(v) { const i = $('#wg'), x = parseFloat(digits(i.value)); if (x > 0) i.value = nf(x + +v); }, wgok() { const x = parseFloat(digits($('#wg').value)); if (!(x >= 30 && x <= 300)) return toast('اكتب وزنك بالكيلو، مثل 72.4'); setKg(x); closeSheet(); show(); toast('انحفظ وزنك.'); },
-  notnow(v) { if (v === 'week') S.wk = Date.now(); else S.hush[v] = Date.now() + ({ about: 5, gap: 2, weigh: 2, backup: 21, cal: 5, days: 28, ram: 3 }[v] || 4) * day; save(); show(); },
+  notnow(v) { if (v === 'week') S.wk = Date.now(); else S.hush[v] = Date.now() + ({ about: 30, gap: 4, weigh: 7, backup: 21, cal: 7, days: 42, ram: 3 }[v] || 5) * day; save(); show(); },
   hush(v) { const [id, n] = v.split('.'); S.hush[id] = Date.now() + n * day; save(); show(); }, fit() { fit(); show(); }, unfit() { unfit(); show(); }, phase(v) { phase(v); show(); },
-  light() { S.light = { a: Date.now(), z: Date.now() + 7 * day }; save(); closeSheet(); show(); toast('بدأ أسبوعك الخفيف.'); }, lightoff() { S.light = null; save(); closeSheet(); show(); toast('رجعت لأوزانك.'); },
+  light() { S.light = { a: Date.now(), z: Date.now() + 7 * day }; save(); closeSheet(); show(); toast('بدأ أسبوعك الخفيف.'); }, lightoff() { S.light = null; save(); closeSheet(); show(); toast('رجع جدولك كامل.'); },
   ram(v) { S.food.ram = +v; save(); show(); toast(N.ramadan().on ? 'تحوّل أكلك لفطور وسحور.' : 'جاهز. أكلك يتحوّل مع أول ليلة برمضان.'); }, fewer(v) { S.prog = +v; S.moved = Date.now(); S.pick = null; S.mins = 0; save(); show(); toast(`صار جدولك ${v} أيام.`); },
   verdict() { S.wk = Date.now(); save(); location.hash = 'progress'; setTimeout(() => $('#verdict')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 520); }, go(v) { location.hash = v; }
 };

@@ -26,7 +26,11 @@ let tt = 0; export function toast(m) { const t = $('#toast'); t.innerHTML = `<sp
 
 // Bottom sheet
 let onClose = null, back = null;
-export function sheet(title, html, close) { const s = $('#sheet'); back = back || document.activeElement; s.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="icon" data-a="close" aria-label="إغلاق">${ic('x')}</button></div>${html}</div>`; s.hidden = false; onClose = close; $('.dlg', s).querySelector('input,button:not([data-a=close])')?.focus({ preventScroll: true }); }
+export function sheet(title, html, close) {
+  const s = $('#sheet'), old = s.hidden ? null : $('.dlg', s), same = old?.getAttribute('aria-label') === title, y = same ? old.scrollTop : 0, on = same && old.contains(document.activeElement) ? document.activeElement.dataset : null; back = back || document.activeElement;
+  s.innerHTML = `<div class="dlg${same ? ' again' : ''}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="icon" data-a="close" aria-label="إغلاق">${ic('x')}</button></div>${html}</div>`; s.hidden = false; onClose = close;
+  const d = $('.dlg', s); d.scrollTop = y; (on?.a && $(`[data-a="${on.a}"]${on.v ? `[data-v="${on.v}"]` : ''}`, d) || d).focus({ preventScroll: true }); // redrawn after a choice: it stays where he was
+}
 export function closeSheet() { const s = $('#sheet'); if (s.hidden) return; s.hidden = true; s.innerHTML = ''; const f = onClose; onClose = null; f?.(); back?.isConnected && back.focus({ preventScroll: true }); back = null; }
 
 // Line chart. pts: [{x, y, l}], goal: optional dashed line
